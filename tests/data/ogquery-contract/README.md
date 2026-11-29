@@ -1,9 +1,9 @@
 # ogquery's Store Reader contract releases
 
-Five of the eleven Store Releases of the Store Reader contract bundle (bundle 2, format
+Five of the eleven Store Releases of the Store Reader contract bundle (bundle 4, format
 0.3.0), copied byte for byte from [ogquery](https://github.com/opengwas/ogquery)
-`v0.5.0` (`tests/contract/releases/`), which holds them from opengwasdb at the commit in
-`SOURCE`. They are GPL-3.0-only, as opengwaspy is.
+commit `46349115646528c24781b49db089be4e4cf91a72` (bundle 4; `v0.5.0` held bundle 2), `tests/contract/releases/`, which holds them from opengwasdb at the commit in
+`SOURCE` (`af62d172`). They are GPL-3.0-only, as opengwaspy is.
 
 | Release | Layout | Holds |
 |---|---|---|

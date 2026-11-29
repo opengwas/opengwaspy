@@ -9,6 +9,11 @@ Newest entry first. Each entry: what changed, the evidence (commands, results, c
 - Gateway: opengwas/opengwas-gateway @ `452c6cb` (19 Nov 2026). `Authorization: Bearer <OpenGWAS JWT>`, JWT validity 14 days, Data API under `/ogdb/*`, `429` with `X-Allowance-*`, and `X-Service-Key` for services.
 - Live API: `http://host.lima.internal:6433`, `/openapi.json`, `/docs`, `/redoc`.
 
+## 2026-11-29 - #125: the contract fixtures re-pinned to opengwasdb af62d172
+
+- **Changed:** `tests/data/ogquery-contract/SOURCE` now names opengwasdb `af62d1728064431a14eafaaa7026876b5e46cd67` (#515's merge commit); the README names the copy source by commit, ogquery `46349115646528c24781b49db089be4e4cf91a72` (its merge of #18). The five releases and `VERSION` are byte for byte ogquery's `tests/contract/` at that commit and did not change; only `SOURCE` did.
+- **Checks:** ruff format and check, `pytest` 421 passed.
+
 ## 2026-11-27 - #115 (part): clumped top hits on a Local Source
 
 - **Ports ogdb-api `origin/main`:** `stored_clumps.read_facts`, `answers` (the owner's rule of 27 Nov), `_lead_of`, `stored_leads`; `main.clump_plan` (each analysis's ancestry: the named store's, else `assigned_ancestry` if an LD Store of it is open, else EUR); `ld_clump.clump_hits` and `merge_stored` (rows: computed leads, then stored; `metadata.clump` with `source`, `r2`/`kb` only when computed, counts, `ld_stores`, and per-release `stored` configuration and counts). In `opengwaspy/local/_clumps.py`, reading only ogquery's public API (`manifest.clumps`, `top_hit_tiers().tier(5e-8)`, `TopHitTier.clumps`/`read`, `identity_by_indices`).
