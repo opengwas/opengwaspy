@@ -12,7 +12,7 @@ from opengwaspy.transport import Transport
 from tests.fakes import FakeClock, accepted, page, status
 
 BASE = "http://api.test"
-ROWS = [{"alid": f"1:{i}:A:G", "z": float(i)} for i in range(3)]
+ROWS = [{"cpra": f"1:{i}:A:G", "z": float(i)} for i in range(3)]
 
 
 @pytest.fixture
@@ -58,7 +58,7 @@ def test_submit_poll_and_read_pages(transport: Transport, clock: FakeClock) -> N
     # First wait is the submission's 0.3 s, then the API's 2.0, then the 0.25 floor.
     assert clock.sleeps == [0.3, 2.0, 0.25]
     frame = job.to_frame()
-    assert list(frame["alid"]) == [r["alid"] for r in ROWS]
+    assert list(frame["cpra"]) == [r["cpra"] for r in ROWS]
     assert result.calls[1].request.url.params["cursor"] == "c2"
     assert frame.attrs["job_id"] == "j1"
     assert frame.attrs["metadata"] == {"total": 3, "truncated": False}
@@ -165,7 +165,7 @@ def test_expired_result_is_resubmitted_once_without_repeats(transport: Transport
     respx.get(f"{BASE}/api/jobs/j2/result").respond(json=page(ROWS))
     job = Job.submit(transport, "api/tophits", {"analyses": ["a"]})
     frame = job.to_frame()
-    assert list(frame["alid"]) == [r["alid"] for r in ROWS]
+    assert list(frame["cpra"]) == [r["cpra"] for r in ROWS]
     assert job.job_id == "j2"
     assert frame.attrs["job_id"] == "j2"
 

@@ -335,13 +335,19 @@ def clump_answer(
 
     source = "stored" if not computed else ("mixed" if stored_releases else "computed")
     truncated = truncated or any(item["truncated"] for item in stored_releases.values())
+    # As the API counts them since ogdb-api#215: the top-level counts cover the whole
+    # result, stored and computed; ``stored`` breaks the stored part down by release.
+    counts = {"hits": hits, "leads": leads_found, "absent": absent}
+    for key in ("imputed", "ambiguous", "not_clumped"):
+        counts[key] = 0
+    for item in stored_releases.values():
+        for key in counts:
+            counts[key] += int(item.get(key) or 0)
     clump_meta: dict[str, Any] = {
         "source": source,
         "r2": r2 if computed else None,
         "kb": kb if computed else None,
-        "hits": hits,
-        "leads": leads_found,
-        "absent": absent,
+        **counts,
         "ld_stores": dict(sorted(used.items())),
         "stored": {
             key: {k: v for k, v in item.items() if k != "truncated"}

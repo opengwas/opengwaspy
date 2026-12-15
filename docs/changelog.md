@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The Data API moved to CPRA** (format-0.4.0 Store Releases, ogdb-api#244). Rows now name each variant by `cpra` (`chromosome:position:REF:ALT`, GRCh38), `ref` and `alt`, with `beta`, `z` and `eaf` for **ALT**, and add `source_cpra`, `pval`, `r2_pred` and `effective_n`. `alid`, `effect_allele` and `other_allele` are gone. opengwaspy passes the new columns through and documents them (#130).
+- Fixed: clumped `tophits` doubled `attrs["clump"]` counts (`hits`, `leads`, `absent`) wherever stored Clumps answered, because the API's top-level counts already include them (#130).
 - Local Source: clumped `tophits` from a release's stored Clumps (the API's rule), or on the fly in an open LD Store, with `clump_source` and the API's `attrs["clump"]` (#115).
 - Local Source: `rho()` reads a downloaded release's Rho Matrix, with the API path's frame; a Ragged release, or an Overflow-only Analysis of a Hybrid, is refused with `rho_unavailable` (#115).
 - Local Source: LD from downloaded LD Stores and Genotype Stores, `og.local(ld=[...])`: `ld_matrix`, `ld_region`, `ld_clump`, `ld_proxies`, `ld_reflookup` and `ld_stores`, with the API's rows and refusals. Genotype Stores need the new `local-genotype` extra (#116).

@@ -1,10 +1,20 @@
 """Associations: effect estimates of variants in analyses.
 
 Every association row has the analysis (``analysis_id``, ``analysis_label``),
-the variant (``alid``, ``chromosome``, ``position``, ``rsid``,
-``effect_allele``, ``other_allele``), and the estimate (``eaf``, ``se``, ``z``,
-``log10_p``, and ``p``, which opengwaspy derives as ``10 ** log10_p``), with
+the variant (``cpra``, ``chromosome``, ``position``, ``ref``, ``alt``, ``rsid``),
+and the estimate (``beta``, ``se``, ``z``, ``eaf``, ``pval``, ``log10_p``, and
+``p``, which opengwaspy derives as ``10 ** log10_p``), with
 ``association_status`` (observed or imputed) and the Store release.
+
+**Variants are CPRAs**: ``chromosome:position:REF:ALT`` on GRCh38, alleles
+trimmed and indels left-aligned, as the Stores key them. ``beta``, ``z`` and
+``eaf`` are for **ALT**. A Reference-Completed release's rows also carry
+``source_cpra``, the variant the statistic was observed at.
+
+**Imputation quality.** ``r2_pred`` is an imputed association's predicted r²
+and ``effective_n`` the analysis's sample size times ``r2_pred``. Both are
+``None`` on an observed association and on every row of an Observed-Only
+release. Nothing is filtered on them: choose your own threshold.
 
 Large requests are split into jobs within the API's limits and run a few at a
 time; the rows come back in a stable order.
@@ -37,7 +47,10 @@ def associations(
     (The ieugwaspy-compatible layer offers proxies.)
 
     Args:
-        variants: rsIDs (``rs1205``) or ALIDs (``7:105561135:A:G``).
+        variants: rsIDs (``rs1205``) or CPRAs (``7:105561135:A:G``, REF then
+            ALT on GRCh38). The API accepts other spellings of a CPRA
+            (``chr7``, lower-case alleles) and refuses anything else, such as
+            ``RS1205``, with ``400 invalid_query``.
         analyses: Analysis IDs, bare or Store-qualified.
         observed_only: Leave out imputed associations.
         releases: Only these Stores' releases (Store IDs, ``store/release``, or dicts).

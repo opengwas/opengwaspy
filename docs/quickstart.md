@@ -42,16 +42,17 @@ The strongest associations of one analysis, carnitine levels:
 
 ```python
 hits = og.tophits("OGS-00006:GCST90199621")
-len(hits)  # 557
-hits[["rsid", "alid", "z", "p"]].head(3)
+hits[["rsid", "cpra", "z", "p"]].head(3)
 ```
 
 ```text
-     rsid            alid          z             p
-rs1171617 10:59707424:G:T -24.639648 4.751576e-134
-rs1171614 10:59709780:C:T  24.575195 2.326877e-133
-rs1171615 10:59709332:C:T -24.568359 2.753232e-133
+     rsid            cpra         z             p
+rs1171617 10:59707424:G:T 24.639648 4.751576e-134
+rs1171614 10:59709780:T:C 24.575195 2.326877e-133
+rs1171615 10:59709332:C:T 24.568359 2.753232e-133
 ```
+
+Each variant is a CPRA, `chromosome:position:REF:ALT` on GRCh38, and `z` is for ALT.
 
 The call submitted a job, waited for it, read every page of its result, checked each page's checksum, and returned one DataFrame.
 

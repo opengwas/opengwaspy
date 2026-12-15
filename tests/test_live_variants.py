@@ -18,8 +18,9 @@ def client(live_api: LiveAPI) -> Iterator[Client]:
 
 
 def test_rsid_in_one_store(client: Client) -> None:
-    frame = variants_rsid(["rs429358", "rs0"], releases="OGS-00006", client=client)
-    assert list(frame["alid"]) == ["19:44908684:C:T"]
+    frame = variants_rsid(["rs429358", "rs1"], releases="OGS-00006", client=client)
+    assert list(frame["cpra"]) == ["19:44908684:T:C"]
+    assert list(frame["ref"]) == ["T"] and list(frame["alt"]) == ["C"]
 
 
 def test_chrpos_across_stores(client: Client) -> None:

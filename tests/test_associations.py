@@ -20,7 +20,7 @@ def rows_for(endpoint: str, body: dict[str, Any]) -> list[dict[str, Any]]:
             for a in body.get("analyses") or ["all"]
         ]
     return [
-        {"analysis_id": a, "alid": v, "log10_p": -8.0}
+        {"analysis_id": a, "cpra": v, "log10_p": -8.0}
         for a in body["analyses"]
         for v in body.get("variants", ["*"])
     ]
@@ -41,7 +41,7 @@ def test_single_job_adds_p(client: Client) -> None:
             {"variants": ["rs1", "rs2"], "analyses": ["OGS-1:A"], "observed_only": True},
         )
     ]
-    assert list(frame.columns) == ["analysis_id", "alid", "log10_p", "p"]
+    assert list(frame.columns) == ["analysis_id", "cpra", "log10_p", "p"]
     assert frame["p"].iloc[0] == pytest.approx(1e-8)
     assert frame.attrs["job_id"] == "j1"
     assert frame.attrs["image_digest"] == "sha256:test"
@@ -53,7 +53,7 @@ def test_chunking_follows_server_limits_and_keeps_order(client: Client) -> None:
     frame = associations(["v1", "v2", "v3"], ["a1", "a2"], observed_only=False, client=client)
     assert [b["analyses"] for _, b in server.bodies] == [["a1"], ["a1"], ["a2"], ["a2"]]
     assert [b["variants"] for _, b in server.bodies] == [["v1", "v2"], ["v3"], ["v1", "v2"], ["v3"]]
-    assert list(zip(frame["analysis_id"], frame["alid"], strict=True)) == [
+    assert list(zip(frame["analysis_id"], frame["cpra"], strict=True)) == [
         ("a1", "v1"),
         ("a1", "v2"),
         ("a1", "v3"),

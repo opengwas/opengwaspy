@@ -67,18 +67,20 @@ def tophits(
 
     * **Stored Clumps** (``clump_source`` ``"stored"``): most Store Releases
       carry clumps of their 5e-8 tier, made when the Store was built in its
-      own configuration (on the served Stores, r² equal to the EUR LD Store's
-      ``t_far``, about 0.032, within 10,000 kb, in the HGDP+1kGP EUR panel).
-      ``clump=True`` at ``threshold=5e-8`` uses them where a release has them,
-      with no LD job; an explicit ``r2`` and ``kb`` use them only when both
-      equal the stored configuration.
+      own configuration (on the served Stores, at the LD resource's ``t_far``
+      within 8,000 kb, in Pan-UKB EUR for EUR and Unassigned analyses; each
+      release's is in ``attrs["clump"]["stored"]``). ``clump=True`` at
+      ``threshold=5e-8`` uses them where a release has them, with no LD job;
+      an explicit ``r2`` and ``kb`` use them only when both equal the stored
+      configuration.
     * **Computed** (``"computed"``): any other request, and any release without
-      stored Clumps, is clumped on the fly in an LD Store, by default at r² 0.001
-      within 3,000 kb. Pass ``clump={"r2": 0.001, "kb": 3000}`` to clump every
-      release that way.
+      stored Clumps, is clumped on the fly in an LD resource. Unset, ``r2`` is
+      the resource's own ``t_far`` and ``kb`` the release's stored window, else
+      8,000, never past the resource's reach (``far_bp``).
 
-    Hits the LD panel does not hold are neither clumped nor returned (counted in
-    ``attrs["clump"]["absent"]``).
+    Only observed hits are clumped. Hits outside any clump are counted in
+    ``attrs["clump"]``: ``absent`` (not in the LD resource), ``imputed``,
+    ``ambiguous`` and ``not_clumped``.
 
     Args:
         analyses: Analysis IDs.
@@ -87,8 +89,9 @@ def tophits(
         limit: Most hits per analysis, keeping the largest absolute z; with
             ``clump``, most leads per analysis.
         clump: ``True`` to clump with the server's defaults (stored Clumps
-            where a release has them at 5e-8; otherwise r² 0.001 within 3,000 kb,
-            in each analysis's own ancestry's LD Store, or EUR), or a mapping
+            where a release has them at 5e-8; otherwise the LD resource's own
+            settings, in each analysis's own ancestry's default LD resource, or
+            EUR's), or a mapping
             of any of ``r2``, ``kb``, ``ancestry`` (one LD Store for every
             analysis) or ``store`` (an LD Store's name).
         observed_only: Leave out imputed associations.
@@ -100,18 +103,20 @@ def tophits(
         The hits (or leads), by analysis, strongest first, with ``p`` derived
         from ``log10_p``. ``attrs["truncated"]`` is true if any analysis had more
         than ``limit``. With ``clump``, ``attrs["clump"]`` has ``source``
-        (``stored``, ``computed`` or ``mixed``); the on-the-fly settings ``r2``
-        and ``kb`` and the ``ld_stores`` used; the counts of ``hits``, ``leads``
-        and ``absent`` over both paths (and ``imputed``, ``ambiguous`` and
-        ``not_clumped`` hits the stored Clumps left out); and under ``stored``,
-        each stored release's configuration and counts.
+        (``stored``, ``computed`` or ``mixed``); the on-the-fly ``r2`` and
+        ``kb`` as requested (``None`` when left to the LD resource), with
+        ``configurations`` naming each LD resource and setting used on the fly,
+        and ``ld_stores``; the counts of ``hits``, ``leads``, ``absent``,
+        ``imputed``, ``ambiguous`` and ``not_clumped`` over the whole result;
+        and under ``stored``, each stored release's configuration and counts.
 
     Raises:
         RequestError: ``unsupported_threshold`` if ``threshold`` is looser than
             the Store indexes; the message and ``extra["indexed_thresholds"]``
             give the thresholds it holds.
-        LDRefusal: The LD Store cannot clump exactly at these settings, such as
-            r² 0.001 beyond 3,000 kb. The message says what it can answer.
+        LDRefusal: The LD resource cannot clump exactly at these settings, such
+            as an ``r2`` below its ``t_far`` or a ``kb`` past its reach. The
+            message says what it can answer.
     """
     client = client or get_client()
     if not 0 < threshold < 1:
@@ -170,19 +175,22 @@ def _clump_body(clump: bool | Mapping[str, Any]) -> dict[str, Any] | None:
     return {k: v for k, v in clump.items() if v is not None}
 
 
-#: Counts a release's stored Clumps report beside ``hits``, ``leads`` and ``absent``.
-_STORED_MARKERS = ("imputed", "ambiguous", "not_clumped")
+#: Counts each job reports at the top of ``clump``, over stored and computed leads alike.
+_CLUMP_COUNTS = ("hits", "leads", "absent", "imputed", "ambiguous", "not_clumped")
 
 
 def _clump_summary(frame: pd.DataFrame) -> dict[str, Any]:
-    """The jobs' clump metadata, merged across jobs and across the two paths.
+    """The jobs' clump metadata, merged across jobs.
 
-    Each job reports the leads it clumped on the fly at its top level (``r2``,
-    ``kb``, ``hits``, ``leads``, ``absent``, ``ld_stores``), and those read from
-    releases' stored Clumps per release under ``stored``. The summary sums the
-    counts over both, merges ``stored`` and ``ld_stores``, and gives ``source``:
-    ``stored``, ``computed`` or ``mixed``. ``r2`` and ``kb`` are the on-the-fly
-    settings, ``None`` when nothing was clumped on the fly.
+    Each job's ``clump`` counts the whole of its result at its top level
+    (``hits``, ``leads``, ``absent``, ``imputed``, ``ambiguous``,
+    ``not_clumped``), stored and computed alike (ogdb-api#215), so the counts
+    are summed across jobs only: the per-release counts under ``stored`` are
+    already in them. ``stored``, ``ld_stores`` and ``kb_capped`` are merged,
+    ``configurations`` (each LD Store and setting used on the fly) joined, and
+    ``source`` is ``stored``, ``computed`` or ``mixed``. ``r2`` and ``kb`` are
+    the on-the-fly settings as requested: ``None`` when the request left them
+    to the LD resource, or nothing was clumped on the fly.
     """
     per_job: list[dict[str, Any]] = frame.attrs.get("metadata_by_job") or [
         frame.attrs.get("metadata") or {}
@@ -190,27 +198,19 @@ def _clump_summary(frame: pd.DataFrame) -> dict[str, Any]:
     clumps = [m["clump"] for m in per_job if isinstance(m.get("clump"), Mapping)]
     summary: dict[str, Any] = {}
     sources: list[str] = []
-    stored: dict[str, Any] = {}
     for clump in clumps:
-        sources.append(str(clump.get("source") or "computed"))  # older APIs only computed
+        sources.append(str(clump.get("source") or "computed"))
         for key, value in clump.items():
-            if key in ("hits", "leads", "absent") and isinstance(value, (int, float)):
+            if key in _CLUMP_COUNTS and isinstance(value, (int, float)):
                 summary[key] = summary.get(key, 0) + value
-            elif key == "ld_stores" and isinstance(value, Mapping):
-                summary.setdefault("ld_stores", {}).update(value)
-            elif key == "stored" and isinstance(value, Mapping):
-                stored.update(value)
+            elif key in ("ld_stores", "stored", "kb_capped") and isinstance(value, Mapping):
+                summary.setdefault(key, {}).update(value)
+            elif key == "configurations" and isinstance(value, list):
+                summary.setdefault(key, []).extend(value)
             elif key != "source" and summary.get(key) is None:
                 summary[key] = value
-    for release in stored.values():
-        for key in ("hits", "leads", "absent", *_STORED_MARKERS):
-            count = release.get(key) if isinstance(release, Mapping) else None
-            if isinstance(count, (int, float)):
-                summary[key] = summary.get(key, 0) + count
     if sources:
         summary["source"] = sources[0] if len(set(sources)) == 1 else "mixed"
-    if stored:
-        summary["stored"] = stored
     return summary
 
 
@@ -231,7 +231,8 @@ def phewas(
     1e-8, is the Data API's. Pass ``threshold=1`` for every association.
 
     Args:
-        variant: One rsID or ALID.
+        variant: One rsID or CPRA (``chromosome:position:REF:ALT``). A
+            multi-allelic rsID answers for every CPRA it names.
         threshold: The largest two-sided p-value to return, above 0 and at most 1.
         releases: The Stores to search. By default, every served release whose
             Store can answer PheWAS.
@@ -247,7 +248,7 @@ def phewas(
     """
     client = client or get_client()
     if not isinstance(variant, str) or not variant.strip():
-        raise ValueError("variant must be one rsID or ALID")
+        raise ValueError("variant must be one rsID or CPRA")
     if limit < 1:
         raise ValueError("limit must be at least 1")
     if not 0 < threshold <= 1:

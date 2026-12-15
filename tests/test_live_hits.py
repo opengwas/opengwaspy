@@ -11,6 +11,7 @@ from tests.conftest import LiveAPI
 pytestmark = pytest.mark.live
 
 ANALYSIS = "OGS-00006:GCST90199621"
+DENSE_ANALYSIS = "OGS-00012:GCST90475242"
 
 
 @pytest.fixture
@@ -29,8 +30,9 @@ def test_tophits(client: Client) -> None:
 
 
 def test_unsupported_threshold(client: Client) -> None:
+    # A Ragged release scans its rows at any threshold; a Dense one is held to its tiers.
     with pytest.raises(RequestError) as info:
-        tophits(ANALYSIS, threshold=0.01, client=client)
+        tophits(DENSE_ANALYSIS, threshold=0.01, client=client)
     assert info.value.error == "unsupported_threshold"
     assert 5e-4 in info.value.extra["indexed_thresholds"]
 
@@ -58,9 +60,10 @@ def test_phewas_threshold_on_the_server(client: Client) -> None:
 def test_tophits_clumped_on_the_server(client: Client) -> None:
     leads = tophits(ANALYSIS, clump=True, client=client)
     summary = leads.attrs["clump"]
+    # OGS-00006 carries stored Clumps, so the default request reads them with no LD job.
+    assert summary["source"] == "stored" and set(leads["clump_source"]) == {"stored"}
     assert summary["leads"] == len(leads) > 0 and summary["hits"] > len(leads)
-    assert summary["ld_stores"] == {"EUR": summary["ld_stores"]["EUR"]}
-    assert (summary["r2"], summary["kb"]) == (0.001, 3000)
+    assert (summary["r2"], summary["kb"]) == (None, None)
     assert leads["clump_size"].sum() <= summary["hits"]
     assert "rs1171617" in set(leads["rsid"])
 
