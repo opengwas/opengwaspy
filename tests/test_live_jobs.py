@@ -18,7 +18,7 @@ def test_tophits_job_end_to_end(live_api: LiveAPI, request: pytest.FixtureReques
     job = Job.submit(transport, "api/tophits", {"analyses": [analysis], "limit": 5})
     frame = job.to_frame()
     assert 0 < len(frame) <= 5
-    assert {"alid", "z", "log10_p"} <= set(frame.columns)
+    assert {"cpra", "z", "log10_p"} <= set(frame.columns)
     assert frame.attrs["job_id"] == job.job_id
     assert frame.attrs["query_hash"].startswith("sha256:")
     assert "truncated" in frame.attrs["metadata"]

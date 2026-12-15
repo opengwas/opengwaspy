@@ -9,6 +9,18 @@ Newest entry first. Each entry: what changed, the evidence (commands, results, c
 - Gateway: opengwas/opengwas-gateway @ `452c6cb` (19 Nov 2026). `Authorization: Bearer <OpenGWAS JWT>`, JWT validity 14 days, Data API under `/ogdb/*`, `429` with `X-Allowance-*`, and `X-Service-Key` for services.
 - Live API: `http://host.lima.internal:6433`, `/openapi.json`, `/docs`, `/redoc`.
 
+## 2026-12-15 - #130: CPRA rows on the API Source; the clump counts no longer doubled
+
+- **Upstream:** 6433 serves ogdb-api `8bae358` (ogquery 0.16.0, `image_digest` `sha256:53a6c4155fd5f8b9cbbbfb6385aa7676bde0b7c8b0b8bcf38012567d6404e87c`, catalog `4365d1f5ae00dbea`), the format-0.4.0 cutover (ogdb-api#244 and its follow-ups). Before this change, `pytest -m live` on `main` (`0639332`) failed 13 of 36: LD calls refused (`variants: Field required`), `KeyError: 'alid'`, `rs0` refused as no rsID, the compat EUR clump on HGDP+1kGP's `t_partner`, and the threshold and clump-summary tests.
+- **Planned:** epics #128 (API Source) and #129 (Local Source), with the owner's decisions of 15 Dec in WORKPLAN.
+- **Changed:**
+  - docstrings and guide pages now describe CPRA rows (`cpra`, `ref`, `alt`, `source_cpra`, `beta`, `pval`), ALT effects, and `r2_pred`/`effective_n`. Example output re-recorded on 6433, except the PheWAS table, which timed out (#136 re-runs it).
+  - **Bug fixed:** the API's top-level clump counts cover the whole result, stored Clumps included (ogdb-api#215). opengwaspy also added the per-release stored counts, so it doubled `hits`/`leads`/`absent` (live: 12 leads reported for 6). `_clump_summary` now sums only top-level counts across jobs, and joins `configurations` and `kb_capped`. The Local Source now counts the same way.
+  - Ragged releases answer any top-hit threshold (ogdb-api#247), so the live `unsupported_threshold` test uses Dense `OGS-00012:GCST90475242`.
+- **Found upstream:** store queries time out on 6433 even with the API idle. Seen first in `tophits` at the default `limit=1000` (limit 5: 3 s; limit 200: 34 s), and by the afternoon in range, chrpos and PheWAS jobs too. Filed as ogdb-api#298, with the owner's approval.
+- **Checks:** ruff, mypy (83 files), `pytest` 421 passed (98%), `mkdocs build --strict`.
+  - Live (associations, variants, hits, jobs): 10 passed. 3 failed, all `store query timed out` from 6433 (range, chrpos, PheWAS); see ogdb-api#298.
+
 ## 2026-11-27 - #115 (part): clumped top hits on a Local Source
 
 - **Ports ogdb-api `origin/main`:** `stored_clumps.read_facts`, `answers` (the owner's rule of 27 Nov), `_lead_of`, `stored_leads`; `main.clump_plan` (each analysis's ancestry: the named store's, else `assigned_ancestry` if an LD Store of it is open, else EUR); `ld_clump.clump_hits` and `merge_stored` (rows: computed leads, then stored; `metadata.clump` with `source`, `r2`/`kb` only when computed, counts, `ld_stores`, and per-release `stored` configuration and counts). In `opengwaspy/local/_clumps.py`, reading only ogquery's public API (`manifest.clumps`, `top_hit_tiers().tier(5e-8)`, `TopHitTier.clumps`/`read`, `identity_by_indices`).

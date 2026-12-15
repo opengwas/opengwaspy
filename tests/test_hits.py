@@ -107,10 +107,15 @@ def mixed_meta(endpoint: str, body: dict[str, Any]) -> dict[str, Any]:
             "source": "stored",
             "r2": None,
             "kb": None,
-            "hits": 0,
-            "leads": 0,
-            "absent": 0,
+            # Since ogdb-api#215 the top-level counts cover the whole result, stored included.
+            "hits": 50,
+            "leads": 2,
+            "absent": 1,
+            "imputed": 3,
+            "ambiguous": 0,
+            "not_clumped": 0,
             "ld_stores": {},
+            "configurations": [],
             "stored": stored_part("OGS-1/r1", 50),
         }
     else:
@@ -118,10 +123,14 @@ def mixed_meta(endpoint: str, body: dict[str, Any]) -> dict[str, Any]:
             "source": "mixed",
             "r2": 0.001,
             "kb": 3000,
-            "hits": 20,
-            "leads": 4,
-            "absent": 2,
+            "hits": 50,
+            "leads": 6,
+            "absent": 3,
+            "imputed": 3,
+            "ambiguous": 0,
+            "not_clumped": 0,
             "ld_stores": {"EUR": "eur-k10"},
+            "configurations": [{"ancestry": "EUR", "store": "eur-k10", "r2": 0.001, "kb": 3000}],
             "stored": stored_part("OGS-2/r1", 30),
         }
     return {"total": 2, "truncated": False, "clump": clump}
@@ -139,6 +148,9 @@ def test_tophits_clump_merges_stored_and_computed_jobs(client: Client) -> None:
     assert set(summary["stored"]) == {"OGS-1/r1", "OGS-2/r1"}
     assert summary["stored"]["OGS-1/r1"]["configuration"] == STORED_CONFIGURATION
     assert summary["ld_stores"] == {"EUR": "eur-k10"}
+    assert summary["configurations"] == [
+        {"ancestry": "EUR", "store": "eur-k10", "r2": 0.001, "kb": 3000}
+    ]
 
 
 @respx.mock

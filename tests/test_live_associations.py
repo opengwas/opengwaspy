@@ -19,11 +19,13 @@ def client(live_api: LiveAPI) -> Iterator[Client]:
         yield client
 
 
-def test_by_rsid_and_alid(client: Client) -> None:
-    frame = associations(["rs1171617", "rs0000000"], ANALYSIS, client=client)
+def test_by_rsid_and_cpra(client: Client) -> None:
+    frame = associations(["rs1171617", "rs999999999"], ANALYSIS, client=client)
     assert list(frame["rsid"]) == ["rs1171617"]  # an absent variant gives no row
-    by_alid = associations(list(frame["alid"]), ANALYSIS, client=client)
-    assert list(by_alid["rsid"]) == ["rs1171617"]
+    assert list(frame["cpra"]) == ["10:59707424:G:T"]
+    assert {"ref", "alt", "beta", "r2_pred", "effective_n"} <= set(frame.columns)
+    by_cpra = associations(list(frame["cpra"]), ANALYSIS, client=client)
+    assert list(by_cpra["rsid"]) == ["rs1171617"]
     top = frame.iloc[0]
     assert top["p"] == pytest.approx(10 ** top["log10_p"])
     assert top["p"] < 5e-8

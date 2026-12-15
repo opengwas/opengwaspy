@@ -1,10 +1,10 @@
 """Variants: look variants up by rsID or by position in the Stores' variant tables.
 
-Each row is one variant in one Store: ``alid`` (``chromosome:position:allele:allele``),
-``chromosome``, ``position``, ``effect_allele``, ``other_allele``, ``rsid``,
+Each row is one variant in one Store: ``cpra`` (``chromosome:position:REF:ALT``
+on GRCh38), ``chromosome``, ``position``, ``ref``, ``alt``, ``rsid``,
 ``store_id`` and ``release_id``. A variant held by several Stores gives one row
-per Store; a multi-allelic rsID gives one row per allele pair. These are the
-Stores' own variants, not dbSNP records.
+per Store; a multi-allelic rsID gives one row per CPRA. These are the Stores'
+own variants, not dbSNP records.
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ def variants_rsid(
 
     Returns:
         One row per variant per Store. An rsID no Store holds gives no row. For
-        one row per variant, use ``frame.drop_duplicates("alid")``.
+        one row per variant, use ``frame.drop_duplicates("cpra")``.
     """
     client = client or get_client()
     values = as_list(rsids, "rsids") or []
