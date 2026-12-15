@@ -68,6 +68,14 @@ def test_tophits_clumped_on_the_server(client: Client) -> None:
     assert "rs1171617" in set(leads["rsid"])
 
 
+def test_tophits_clumped_from_a_dense_stores_stored_clumps(client: Client) -> None:
+    leads = tophits(DENSE_ANALYSIS, clump=True, client=client)
+    summary = leads.attrs["clump"]
+    assert summary["source"] == "stored" and set(leads["clump_source"]) == {"stored"}
+    (configuration,) = {str(item["configuration"]) for item in summary["stored"].values()}
+    assert "8000" in configuration and len(leads) == summary["leads"] > 0
+
+
 def test_tophits_clump_refused_beyond_near_bp(client: Client) -> None:
     with pytest.raises(LDRefusal) as info:
         tophits(ANALYSIS, clump={"r2": 0.001, "kb": 10_000}, client=client)

@@ -9,6 +9,19 @@ Newest entry first. Each entry: what changed, the evidence (commands, results, c
 - Gateway: opengwas/opengwas-gateway @ `452c6cb` (19 Nov 2026). `Authorization: Bearer <OpenGWAS JWT>`, JWT validity 14 days, Data API under `/ogdb/*`, `429` with `X-Allowance-*`, and `X-Service-Key` for services.
 - Live API: `http://host.lima.internal:6433`, `/openapi.json`, `/docs`, `/redoc`.
 
+## 2026-12-15 - #109: stored Clumps documented, the MCP description and a Dense live check
+
+- **Checked #109's acceptance criteria against `main`:**
+  - Unit tests: stored-only, computed-only and mixed multi-job answers (`tests/test_hits.py`).
+  - Docs: the `tophits` docstring and guide page match ogdb-api's `docs/guide/tophits.qmd` (`origin/main`, read 15 Dec) since #130.
+  - MCP was stale. The `top_hits` description still said on-the-fly clumping defaults to r² 0.001 within 3,000 kb, and that stored Clumps were "r2 about 0.032 within 10,000 kb in HGDP+1kGP EUR". It now gives the LD resource's own `t_far` and the release's stored window (else 8,000 kb), and so does the help for `r2` and `kb`.
+- **Live (6433, ogdb-api `894a8ce`, `image_digest` `sha256:eb6031dd…1315`):** `tophits("OGS-00012:GCST90475242", clump=True)` (Dense) gave:
+  - `source` `stored`, 688 hits, 14 leads, 9 absent, 80 imputed, `r2`/`kb` `None`;
+  - the stored configuration: `kb` 8000, Pan-UKB-EUR, r² 0.001.
+
+  Added as `test_tophits_clumped_from_a_dense_stores_stored_clumps`.
+- **Checks:** ruff, mypy, `pytest` 421 passed (98%).
+
 ## 2026-12-15 - #130: CPRA rows on the API Source; the clump counts no longer doubled
 
 - **Upstream:** 6433 serves ogdb-api `8bae358` (ogquery 0.16.0, `image_digest` `sha256:53a6c4155fd5f8b9cbbbfb6385aa7676bde0b7c8b0b8bcf38012567d6404e87c`, catalog `4365d1f5ae00dbea`), the format-0.4.0 cutover (ogdb-api#244 and its follow-ups). Before this change, `pytest -m live` on `main` (`0639332`) failed 13 of 36: LD calls refused (`variants: Field required`), `KeyError: 'alid'`, `rs0` refused as no rsID, the compat EUR clump on HGDP+1kGP's `t_partner`, and the threshold and clump-summary tests.
