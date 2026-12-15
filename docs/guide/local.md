@@ -58,10 +58,10 @@ Open LD Stores (and Genotype Stores) with `ld=`, beside or instead of Store Rele
 ```python
 with og.local(ld=["/data/ld-stores/hgdp1kgp-v2-EUR-k10.store"]) as source:
     og.ld_stores(client=source)
-    og.ld_matrix(["7:105561135:A:G", "7:105562045:C:T"], ancestry="EUR", client=source)
+    og.ld_matrix(["7:105561135:A:G", "7:105562045:C:T"], ld="EUR", client=source)
 ```
 
-- **Names:** a store is named by its directory, without `.store`, as the API names it. Its ancestry comes from its provenance. With several stores of one ancestry, name the one you want with `store=`; asking by ancestry is refused rather than guessed.
+- **Names:** a store is named by its directory, without `.store`, as the API names it. Its ancestry comes from its provenance. With several stores of one ancestry, name the one you want with `ld="<name>"`; asking by ancestry is refused rather than guessed. Until #138, a Local Source reads format-0.3 LD Stores, whose rows name variants by ALID.
 - **The same answers and refusals** as the API's LD operations: a pair the store does not hold is missing unless you pass `fill`, and a request the store cannot answer exactly raises `LDRefusal` with its reason.
 - **No region limit.** The API refuses a region of more than 2,000 variants; locally `ld_region` answers any radius the store allows, so mind memory (the matrix is n² numbers).
 - **Genotype Stores** compute r from the genotypes they pin, with ogquery's `genotype` extra: `pip install "opengwaspy[local-genotype]"` (pgenlib; Linux and macOS only). A Genotype Store pins each pgen file's size, checksum and modification time: unpack downloads keeping file times (`tar` does), or it is refused.

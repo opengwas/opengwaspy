@@ -199,11 +199,7 @@ def register(server: MCPServer[Session]) -> None:
         client = session.require_client()
         if not clump and (r2 is not None or kb is not None or ancestry is not None):
             raise ToolError("r2, kb and ancestry apply only with clump=true")
-        settings = {
-            k: v for k, v in {"r2": r2, "kb": kb, "ancestry": ancestry}.items() if v is not None
-        }
-        if isinstance(settings.get("ancestry"), str):
-            settings["ancestry"] = str(settings["ancestry"]).upper()
+        settings = {k: v for k, v in {"r2": r2, "kb": kb, "ld": ancestry}.items() if v is not None}
 
         def fetch() -> tuple[pd.DataFrame, Resolved]:
             resolved = _resolve(client, analysis_ids)

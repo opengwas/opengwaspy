@@ -24,8 +24,13 @@ def _store(pop: str) -> dict[str, Any]:
     stores = og.ld_stores()
     match = stores[stores["ancestry"].str.upper() == pop.upper()]
     if match.empty:
-        served = ", ".join(sorted(stores["ancestry"]))
+        served = ", ".join(sorted(set(stores["ancestry"])))
         raise UnsupportedOptionError(f"pop={pop!r} has no LD store; choose one of {served}")
+    # The ancestry's default resource, as the API chooses for ancestry= (Pan-UKB for EUR).
+    if len(match) > 1 and "default" in match.columns:
+        default = match[match["default"].fillna(False).astype(bool)]
+        if len(default) == 1:
+            match = default
     store: dict[str, Any] = match.iloc[0].to_dict()
     return store
 
@@ -33,10 +38,13 @@ def _store(pop: str) -> dict[str, Any]:
 def clump_settings_answerable(r2: float, kb: float, store: dict[str, Any]) -> bool:
     """Whether an LD store can clump exactly at ``r2`` within ``kb``.
 
-    The store holds every r within ``near_bp``, and only r² ≥ ``t_far`` up to
-    ``far_bp``.
+    The store holds every r² ≥ ``t_partner`` within ``near_bp``, and only
+    r² ≥ ``t_far`` from there up to ``far_bp``.
     """
     window = kb * 1000
+    t_partner = store.get("t_partner")
+    if isinstance(t_partner, (int, float)) and not math.isnan(t_partner) and r2 < t_partner:
+        return False
     if window <= store["near_bp"]:
         return True
     return bool(r2 >= store["t_far"] and window <= store["far_bp"])
@@ -46,15 +54,24 @@ def _refusal(r2: float, kb: float, pop: str, store: dict[str, Any]) -> Unsupport
     near_kb = int(store["near_bp"] // 1000)
     far_kb = int(store["far_bp"] // 1000)
     t_far = float(store["t_far"])
-    suggested_r2 = math.ceil(t_far * 100) / 100
+    t_partner = store.get("t_partner")
+    floor = float(t_partner) if isinstance(t_partner, (int, float)) else 0.0
+    if kb * 1000 > store["far_bp"]:
+        why = f"it measures no pair more than {far_kb:,} kb apart"
+    elif r2 < floor:
+        why = f"it holds no r2 below {floor:.3g}"
+    else:
+        why = (
+            f"beyond {near_kb:,} kb it holds only pairs with r2 >= {t_far:.3g}, so it cannot "
+            f"tell whether a more distant pair has r2 >= {r2:g}"
+        )
+    near_r2 = max(r2, floor)
+    far_r2 = r2 if r2 >= t_far else math.ceil(t_far * 100) / 100
     return UnsupportedOptionError(
         f"clumping at r2={r2:g} within kb={kb:g} cannot be done exactly with the {pop} LD "
-        f"store ({store['store']}). Beyond {near_kb:,} kb it holds only pairs with "
-        f"r2 >= {t_far:.3g}, so it cannot tell whether a more distant pair has r2 >= {r2:g}. "
-        f"Choose one of:\n"
-        f"  tophits(..., r2={r2:g}, kb={near_kb})   # your r2, within {near_kb:,} kb\n"
-        f"  tophits(..., r2={suggested_r2:g}, kb={min(kb, far_kb):g})   # r2 above the store's "
-        f"t_far, up to {far_kb:,} kb\n"
+        f"store ({store['store']}): {why}. Choose one of:\n"
+        f"  tophits(..., r2={near_r2:g}, kb={near_kb})   # within {near_kb:,} kb\n"
+        f"  tophits(..., r2={far_r2:g}, kb={min(kb, far_kb):g})   # up to {far_kb:,} kb\n"
         f"or clump=0 for the unclumped hits. (ieugwaspy's default, r2=0.001 within 10,000 kb, "
         f"relied on a full reference panel.)"
     )
@@ -78,10 +95,11 @@ def tophits(
     lead is returned, with ``clump_size``.
 
     **ieugwaspy's default clumping (r2=0.001 within kb=10000) is refused**,
-    because the LD stores cannot answer it exactly. The error suggests settings
-    they can: your ``r2`` within 3,000 kb, or an ``r2`` above the store's
-    ``t_far`` (about 0.03; 0.063 for AMR) within 10,000 kb. Answerable settings
-    are honoured.
+    because no LD resource can answer it exactly: EUR's default, Pan-UKB, reaches
+    8,032 kb, and the HGDP+1kGP panels hold r2 >= ``t_far`` (about 0.03; 0.063
+    for AMR) beyond 3,000 kb. The error suggests settings they can answer, such
+    as ``kb=8000`` for EUR. Answerable settings are honoured, in ``pop``'s
+    default LD resource.
 
     Hits the LD store does not hold cannot be clumped, and are dropped with a
     warning, as ieugwasr's clumping drops variants missing from its reference.
@@ -114,7 +132,7 @@ def tophits(
         return resolved.label(pd.DataFrame())
     if store is not None and not clump_settings_answerable(r2, kb, store):
         raise _refusal(r2, kb, pop, store)
-    settings = {"r2": r2, "kb": kb, "store": store["store"]} if store is not None else False
+    settings = {"r2": r2, "kb": kb, "ld": store["store"]} if store is not None else False
     limit = CLUMP_LEADS if clump else 1000
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")

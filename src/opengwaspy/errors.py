@@ -152,39 +152,53 @@ class ResultExpired(RequestError):
 
 
 class LDRefusal(RequestError):
-    """The LD Store cannot answer this request exactly (``422 ld_refusal``).
+    """The LD resource cannot answer this request exactly (``422 ld_refusal``).
 
-    A store holds every r² within ``near_bp`` of a variant, and only r² of at
-    least ``t_far`` from there up to ``far_bp``. Ask for a smaller window, or a
-    threshold of at least ``t_far``.
+    A resource holds every r² within ``near_bp`` of a variant (for clumps and
+    proxies, every r² of at least ``t_partner`` there), only r² of at least
+    ``t_far`` from there up to ``far_bp``, and nothing beyond. It is never
+    clipped or retried at other settings: ask for a request it answers.
 
     Attributes:
-        reason: ``invalid``, ``window_over_far``, ``threshold_below_t_far`` or
-            ``region_over_far``.
-        t_far: The smallest r² the store holds beyond ``near_bp``.
+        reason: ``invalid``, ``window_over_far``, ``threshold_below_t_far``,
+            ``threshold_below_t_partner``, ``region_over_far``,
+            ``chromosome_not_held`` (no variant asked lies on a chromosome the
+            resource holds) or ``par_variant_on_y`` (a pseudoautosomal variant
+            spelt on Y: name it on X).
+        store: The LD resource that refused, where the API names it.
+        t_far: The smallest r² the resource holds beyond ``near_bp`` (for
+            ``chromosome``, where the refusal names one, that chromosome's own).
+        t_partner: The smallest r² a clump or proxies may ask for within
+            ``near_bp``.
         near_bp: The distance within which every r² is held.
-        far_bp: The largest distance the store measures.
+        far_bp: The largest distance the resource measures.
+        chromosome: The chromosome the refusal is about, if any.
     """
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.reason: str | None = self.extra.get("reason")
+        self.store: str | None = self.extra.get("store")
         self.t_far: float | None = self.extra.get("t_far")
+        self.t_partner: float | None = self.extra.get("t_partner")
         self.near_bp: int | None = self.extra.get("near_bp")
         self.far_bp: int | None = self.extra.get("far_bp")
+        self.chromosome: str | None = self.extra.get("chromosome")
         advice = self.answerable
         if advice:
             self.args = (f"{self.args[0]}. {advice}",)
 
     @property
     def answerable(self) -> str | None:
-        """What this store can answer instead, in clumping and proxy terms."""
+        """What this resource can answer instead, in clumping and proxy terms."""
         if self.t_far is None or self.near_bp is None or self.far_bp is None:
             return None
-        return (
-            f"This store answers r2 >= {self.t_far:.3g} with kb up to {self.far_bp // 1000:,}, "
-            f"or any r2 with kb up to {self.near_bp // 1000:,}"
-        )
+        far = f"This store answers r2 >= {self.t_far:.3g} with kb up to {self.far_bp // 1000:,}"
+        partner = self.t_partner if isinstance(self.t_partner, (int, float)) else None
+        if partner is not None and partner >= self.t_far:
+            return far  # holding r2 >= t_far within near_bp too, a smaller window gains nothing
+        near = f"r2 >= {partner:.3g}" if partner is not None else "any r2"
+        return f"{far}, or {near} with kb up to {self.near_bp // 1000:,}"
 
 
 class AuthError(APIError):

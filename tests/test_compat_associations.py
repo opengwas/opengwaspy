@@ -70,7 +70,7 @@ def answer(endpoint: str, body: dict[str, Any]) -> list[dict[str, Any]]:
     if endpoint == "/api/variants/chrpos":
         return [{"alid": "1:100:A:G", "rsid": "rs100"}] if body["positions"] == ["1:100"] else []
     if endpoint == "/api/ld/proxies":
-        return [p for p in PROXIES if p["query"] in body["alids"]]
+        return [p for p in PROXIES if p["query"] in body["variants"]]
     return []
 
 
@@ -109,7 +109,7 @@ def test_best_usable_proxy_aligned_to_target() -> None:
     assert (b["proxy_snp"], b["ea"], b["nea"], b["n"]) == ("rs500", "G", "A", 20)
     assert {e for e, _ in server.bodies} >= {"/api/associations", "/api/ld/proxies"}
     proxies_bodies = [b for e, b in server.bodies if e == "/api/ld/proxies"]
-    assert proxies_bodies == [{"ancestry": "EUR", "alids": ["1:100:A:G"], "r2": 0.8, "kb": 10_000}]
+    assert proxies_bodies == [{"ancestry": "EUR", "variants": ["1:100:A:G"], "r2": 0.8}]
 
 
 @respx.mock

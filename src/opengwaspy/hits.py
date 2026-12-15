@@ -18,6 +18,7 @@ import pandas as pd
 
 from opengwaspy._common import ReleaseLike, add_p, as_list, chunks, drop_none, resolve_releases, run
 from opengwaspy.client import get_client
+from opengwaspy.ld import resource
 from opengwaspy.source import Source
 
 __all__ = ["phewas", "tophits"]
@@ -92,8 +93,9 @@ def tophits(
             where a release has them at 5e-8; otherwise the LD resource's own
             settings, in each analysis's own ancestry's default LD resource, or
             EUR's), or a mapping
-            of any of ``r2``, ``kb``, ``ancestry`` (one LD Store for every
-            analysis) or ``store`` (an LD Store's name).
+            of any of ``r2``, ``kb`` and ``ld``: one LD resource for every
+            analysis, as an ``OGL-`` id, a label from
+            :func:`~opengwaspy.ld_stores`, or an ancestry code for its default.
         observed_only: Leave out imputed associations.
         releases: Only these Stores' releases.
         client: The client to use, or a Local Source (:func:`~opengwaspy.local`);
@@ -155,7 +157,7 @@ def tophits(
     return frame
 
 
-_CLUMP_KEYS = ("r2", "kb", "ancestry", "store")
+_CLUMP_KEYS = ("r2", "kb", "ld")
 
 
 def _clump_body(clump: bool | Mapping[str, Any]) -> dict[str, Any] | None:
@@ -164,15 +166,17 @@ def _clump_body(clump: bool | Mapping[str, Any]) -> dict[str, Any] | None:
     if clump is True:
         return {}
     if not isinstance(clump, Mapping):
-        raise ValueError("clump must be True, False, or a mapping of r2, kb, ancestry or store")
+        raise ValueError("clump must be True, False, or a mapping of r2, kb or ld")
     unknown = sorted(set(clump) - set(_CLUMP_KEYS))
     if unknown:
+        hint = " (name an LD resource with ld=)" if {"ancestry", "store"} & set(unknown) else ""
         raise ValueError(
-            f"unknown clump settings {', '.join(unknown)}; use {', '.join(_CLUMP_KEYS)}"
+            f"unknown clump settings {', '.join(unknown)}; use {', '.join(_CLUMP_KEYS)}{hint}"
         )
-    if clump.get("ancestry") is not None and clump.get("store") is not None:
-        raise ValueError("give clump ancestry or store, not both")
-    return {k: v for k, v in clump.items() if v is not None}
+    body = {k: v for k, v in clump.items() if v is not None and k != "ld"}
+    if clump.get("ld") is not None:
+        body.update(resource(clump["ld"]))
+    return body
 
 
 #: Counts each job reports at the top of ``clump``, over stored and computed leads alike.

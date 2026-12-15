@@ -206,7 +206,7 @@ def _proxy_rows(
         if not wanted:
             continue
         target_alids = sorted({targets[q] for _, q in wanted})
-        candidates = og.ld_proxies(target_alids, r2=r2, ancestry=anc)
+        candidates = og.ld_proxies(target_alids, r2=r2, ld=anc)
         if candidates.empty:
             continue
         candidates = candidates.sort_values(["r2", "distance"], ascending=[False, True])

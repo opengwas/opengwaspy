@@ -29,7 +29,7 @@ def answer(endpoint: str, body: dict[str, Any]) -> list[dict[str, Any]]:
             for r in body["rsids"]
             for a in RSIDS.get(r, [])
         ]
-    held = [a for a in body["alids"] if not a.startswith("9:")]
+    held = [a for a in body["variants"] if not a.startswith("9:")]
     if endpoint.endswith("proxies"):
         return [
             row
@@ -51,7 +51,7 @@ def answer(endpoint: str, body: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def meta(endpoint: str, body: dict[str, Any]) -> dict[str, Any]:
-    return {**STORE, "absent": [a for a in body.get("alids", []) if a.startswith("9:")]}
+    return {**STORE, "absent": [a for a in body.get("variants", []) if a.startswith("9:")]}
 
 
 @respx.mock
@@ -64,7 +64,12 @@ def test_proxies_translate_rsids_and_sort_strongest_first() -> None:
     out = result.structured_content
     assert out is not None
     ld_body = next(b for e, b in server.bodies if e.endswith("proxies"))
-    assert ld_body == {"ancestry": "EUR", "alids": ["1:100:A:G", "9:9:A:C"], "r2": 0.5, "kb": 500}
+    assert ld_body == {
+        "ancestry": "EUR",
+        "variants": ["1:100:A:G", "9:9:A:C"],
+        "r2": 0.5,
+        "kb": 500,
+    }
     assert out["columns"] == ["query", "query_rsid", "proxy", "r", "r2", "distance"]
     assert [r["proxy"] for r in out["rows"]] == ["1:100:A:G-p2", "1:100:A:G-p1"]
     assert out["rows"][0]["query_rsid"] == "rs1"

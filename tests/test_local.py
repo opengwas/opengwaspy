@@ -130,7 +130,7 @@ def test_unsupported(two: LocalSource) -> None:
     with pytest.raises(LocalUnsupported, match="api/rho"):
         two.query("api/rho", {})
     with pytest.raises(RequestError, match="no open LD Store") as caught:
-        og.ld_reflookup("1:1000:A:G", ancestry="EUR", client=two)
+        og.ld_reflookup("1:1000:A:G", ld="EUR", client=two)
     assert caught.value.error == "ld_store_not_found"
     with pytest.raises(RequestError, match="no LD Store is open for EUR"):
         og.tophits("bmi_irn", clump=True, client=two)  # no stored Clumps, and no LD Store
