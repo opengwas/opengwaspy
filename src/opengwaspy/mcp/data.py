@@ -162,11 +162,12 @@ def register(server: MCPServer[Session]) -> None:
             "The strongest associations (top hits) of up to 10 analyses at p <= threshold, "
             "strongest first. With clump=true, the server LD-clumps every hit and returns only "
             "the independent leads, each with clump_size and clump_source. At threshold 5e-8 "
-            "with no r2 or kb, a Store's stored Clumps are used where it has them (made when the "
-            "Store was built, r2 about 0.032 within 10,000 kb in the HGDP+1kGP EUR panel); "
-            "otherwise, and with r2 or kb given, the hits are clumped on the fly (r2 0.001 "
-            "within 3,000 kb in the analysis's own ancestry by default). Give r2 and kb to "
-            "clump every Store the same way."
+            "with no r2 or kb, a Store's stored Clumps are used where they cover an analysis "
+            "(made when the Store was built; most served Stores' are r2 = the panel's t_far "
+            "within 8,000 kb); any other analysis, and every analysis when r2 or kb is given, "
+            "is clumped on the fly in its ancestry's default LD resource. Left unset, r2 is that "
+            "resource's own t_far and kb the release's stored window, else 8,000. Give r2 and kb "
+            "to clump every Store the same way."
         ),
         annotations=READ_ONLY,
     )
@@ -180,11 +181,13 @@ def register(server: MCPServer[Session]) -> None:
         clump: Annotated[bool, Field(description="LD-clump the hits on the server.")] = False,
         r2: Annotated[
             float | None,
-            Field(gt=0, le=1, description="Clumping r2 (on the fly: default 0.001)."),
+            Field(
+                gt=0, le=1, description="Clumping r2 (on the fly: default the LD resource's t_far)."
+            ),
         ] = None,
         kb: Annotated[
             float | None,
-            Field(gt=0, le=10_000, description="Clumping window in kb (on the fly: default 3000)."),
+            Field(gt=0, le=10_000, description="Clumping window in kb (on the fly: default 8000)."),
         ] = None,
         ancestry: Annotated[
             str | None, Field(description="Clump every analysis in this LD panel, such as EUR.")
