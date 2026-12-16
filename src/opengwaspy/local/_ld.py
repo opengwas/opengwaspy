@@ -159,6 +159,10 @@ def answer_ld(
     ld = importlib.import_module("ogquery.ld")
     alid = importlib.import_module("ogquery.alid")
     operation = _OPERATIONS[endpoint]
+    if endpoint == "api/ld/proxies" and body.get("kb") is None:
+        # As the API (ogdb-api#194): an unset window is the store's reach, min(10,000 kb, far_bp).
+        reach = min(10_000.0, store.facts()["far_bp"] / 1000)
+        body = {**body, "kb": reach, "kb_source": "default"}
     try:
         rows, meta = operation(store.store, body)
     except ld.Refusal as exc:
@@ -201,7 +205,7 @@ def _matrix_meta(result: Any) -> dict[str, Any]:
 
 
 def _matrix(store: Any, body: Mapping[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    result = store.matrix(list(body["alids"]), fill=body.get("fill"))
+    result = store.matrix(list(body["variants"]), fill=body.get("fill"))
     return _matrix_rows(result), _matrix_meta(result)
 
 
@@ -218,7 +222,7 @@ def _region(store: Any, body: Mapping[str, Any]) -> tuple[list[dict[str, Any]], 
 
 def _clump(store: Any, body: Mapping[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     r2, kb = float(body["r2"]), float(body["kb"])
-    result = store.clump(list(body["alids"]), list(body["scores"]), r2=r2, kb=kb)
+    result = store.clump(list(body["variants"]), list(body["scores"]), r2=r2, kb=kb)
     rows = [
         {
             "alid": str(result.alid[i]),
@@ -243,8 +247,9 @@ def _clump(store: Any, body: Mapping[str, Any]) -> tuple[list[dict[str, Any]], d
 
 
 def _proxies(store: Any, body: Mapping[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    alids = list(body["alids"])
-    result = store.proxies(alids, r2=float(body.get("r2", 0.8)), kb=float(body.get("kb", 10_000)))
+    alids = list(body["variants"])
+    kb = float(body.get("kb", 10_000))
+    result = store.proxies(alids, r2=float(body.get("r2", 0.8)), kb=kb)
     rows = [
         {
             "query": str(result.query[i]),
@@ -258,6 +263,8 @@ def _proxies(store: Any, body: Mapping[str, Any]) -> tuple[list[dict[str, Any]],
     meta = {
         "absent": list(result.absent),
         "r2": float(result.r2_min),
+        "kb": kb,
+        "kb_source": body.get("kb_source", "user"),
         "window_bp": float(result.window_bp),
         "variants": len(alids) - len(result.absent),
     }
@@ -265,7 +272,7 @@ def _proxies(store: Any, body: Mapping[str, Any]) -> tuple[list[dict[str, Any]],
 
 
 def _reflookup(store: Any, body: Mapping[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    alids = list(body["alids"])
+    alids = list(body["variants"])
     found = store.has(alids)
     rows = [{"alid": a, "present": bool(present)} for a, present in zip(alids, found, strict=True)]
     meta = {

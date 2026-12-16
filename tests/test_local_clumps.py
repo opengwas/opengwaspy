@@ -97,7 +97,7 @@ def test_stored_clumps_on_an_exact_match_only(source: LocalSource) -> None:
 
 
 def test_named_store_matching_the_stored_panel(source: LocalSource) -> None:
-    leads = og.tophits("OGS-C:bmi_irn", clump={"store": "store"}, client=source)
+    leads = og.tophits("OGS-C:bmi_irn", clump={"ld": "store"}, client=source)
     assert leads.attrs["clump"]["source"] == "stored"
 
 
@@ -193,6 +193,6 @@ def test_several_stores_of_the_ancestry(tmp_path: Path) -> None:
             og.tophits("OGS-D:bmi_irn", clump={"r2": 0.1, "kb": 1000}, client=source)
         assert caught.value.error == "ambiguous_ld_store"
         named = og.tophits(
-            "OGS-D:bmi_irn", clump={"r2": 0.1, "kb": 1000, "store": "eur2"}, client=source
+            "OGS-D:bmi_irn", clump={"r2": 0.1, "kb": 1000, "ld": "eur2"}, client=source
         )
         assert named.attrs["clump"]["ld_stores"] == {"EUR": "eur2"}

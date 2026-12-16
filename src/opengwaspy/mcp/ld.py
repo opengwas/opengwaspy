@@ -141,7 +141,7 @@ def register(server: MCPServer[Session]) -> None:
             alids, rsid_of, notes = to_alids(client, variants)
             if not alids:
                 return pd.DataFrame(), rsid_of, notes
-            frame = ld_proxies(alids, r2=r2, kb=kb, ancestry=ancestry.upper(), client=client)
+            frame = ld_proxies(alids, r2=r2, kb=kb, ld=ancestry, client=client)
             if rsid_of and "query" in frame.columns:
                 frame.insert(1, "query_rsid", [rsid_of.get(q) for q in frame["query"]])
             return frame, rsid_of, notes
@@ -200,7 +200,7 @@ def register(server: MCPServer[Session]) -> None:
                 raise ValueError(
                     f"the rsIDs name {len(alids)} variants; ld_matrix takes at most {MATRIX_MAX}"
                 )
-            return ld_matrix(alids, ancestry=ancestry.upper(), client=client), rsid_of, notes
+            return ld_matrix(alids, ld=ancestry, client=client), rsid_of, notes
 
         done = await watched(session, ctx, fetch, (ld_matrix_tool, args))
         if isinstance(done, TableResult):

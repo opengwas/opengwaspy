@@ -53,7 +53,7 @@ def test_ld_stores_listing(source: LocalSource) -> None:
 
 def test_ld_matrix_equals_the_reader(source: LocalSource) -> None:
     alids = [*first(source, 3), "22:1:A:C"]
-    square = og.ld_matrix(alids, ancestry="EUR", client=source)
+    square = og.ld_matrix(alids, ld="EUR", client=source)
     direct = source.ld_stores[0].store.matrix(alids)
     assert list(square.index) == [str(a) for a in direct.variants.alid]
     np.testing.assert_allclose(square.to_numpy(), direct.r, equal_nan=True)
@@ -64,27 +64,25 @@ def test_ld_matrix_equals_the_reader(source: LocalSource) -> None:
 def test_ld_region(source: LocalSource) -> None:
     alid = first(source, 1)[0]
     chromosome, position = alid.split(":")[:2]
-    square = og.ld_region(chromosome, int(position), 50_000, store="store", client=source)
+    square = og.ld_region(chromosome, int(position), 50_000, ld="store", client=source)
     assert alid in square.index and square.shape[0] == square.shape[1]
 
 
 def test_ld_proxies_clump_and_reflookup(source: LocalSource) -> None:
     alids = first(source, 30)
-    proxies = og.ld_proxies(alids[:2], r2=0.2, kb=500, ancestry="EUR", client=source)
+    proxies = og.ld_proxies(alids[:2], r2=0.2, kb=500, ld="EUR", client=source)
     assert set(proxies.columns) >= {"query", "proxy", "r", "r2", "distance"}
     assert (proxies["r2"] >= 0.2).all()
-    clumps = og.ld_clump(
-        alids, list(range(30, 0, -1)), r2=0.1, kb=1000, ancestry="EUR", client=source
-    )
+    clumps = og.ld_clump(alids, list(range(30, 0, -1)), r2=0.1, kb=1000, ld="EUR", client=source)
     assert clumps["lead"].iloc[0] == alids[0]
     assert clumps.attrs["metadata"]["leads"] == (clumps["alid"] == clumps["lead"]).sum()
-    found = og.ld_reflookup([alids[0], "22:1:A:C"], ancestry="EUR", client=source)
+    found = og.ld_reflookup([alids[0], "22:1:A:C"], ld="EUR", client=source)
     assert list(found["present"]) == [True, False]
 
 
 def test_refusals_pass_through(source: LocalSource) -> None:
     with pytest.raises(LDRefusal) as caught:
-        og.ld_proxies(first(source, 1), r2=0.0001, kb=10_000, ancestry="EUR", client=source)
+        og.ld_proxies(first(source, 1), r2=0.0001, kb=10_000, ld="EUR", client=source)
     assert caught.value.reason == "threshold_below_t_far"
     assert caught.value.near_bp == 3_000_000 and "This store answers" in str(caught.value)
 
@@ -94,15 +92,15 @@ def test_choosing_a_store(tmp_path: Path) -> None:
     shutil.copytree(PANEL / "store", other)
     with og.local(ld=[PANEL / "store", other]) as two:
         assert [s.name for s in two.ld_stores] == ["store", "eur-copy"]
-        assert not og.ld_reflookup("22:1:A:C", store="eur-copy", client=two)["present"].any()
+        assert not og.ld_reflookup("22:1:A:C", ld="eur-copy", client=two)["present"].any()
         with pytest.raises(RequestError, match="name one with store=") as caught:
-            og.ld_reflookup("22:1:A:C", ancestry="EUR", client=two)
+            og.ld_reflookup("22:1:A:C", ld="EUR", client=two)
         assert caught.value.error == "ambiguous_ld_store"
         with pytest.raises(RequestError) as missing:
-            og.ld_reflookup("22:1:A:C", ancestry="AFR", client=two)
+            og.ld_reflookup("22:1:A:C", ld="AFR", client=two)
         assert missing.value.error == "ld_store_not_found"
         with pytest.raises(RequestError) as named:
-            og.ld_reflookup("22:1:A:C", store="nope", client=two)
+            og.ld_reflookup("22:1:A:C", ld="nope", client=two)
         assert named.value.error == "ld_store_not_found"
 
 
@@ -113,8 +111,8 @@ def test_genotype_store_answers_as_the_ld_store(tmp_path: Path) -> None:
         listing = og.ld_stores(client=two).set_index("store")
         assert listing.loc["genotype-store", "kind"] == "genotype_store"
         alids = first(two, 5)
-        stored = og.ld_matrix(alids, store="store", client=two)
-        computed = og.ld_matrix(alids, store="genotype-store", client=two)
+        stored = og.ld_matrix(alids, ld="store", client=two)
+        computed = og.ld_matrix(alids, ld="genotype-store", client=two)
         np.testing.assert_allclose(
             stored.to_numpy(), computed.to_numpy(), atol=0.02, equal_nan=True
         )

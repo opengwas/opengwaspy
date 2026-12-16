@@ -48,10 +48,10 @@ class Limits:
         range_analyses: Most analyses in one range query.
         analysis_analyses: Most whole analyses in one query.
         result_rows: Most rows in one job's result.
-        ld_matrix_alids: Most ALIDs in one LD matrix.
-        ld_proxies_alids: Most ALIDs in one LD proxy query.
-        ld_reflookup_alids: Most ALIDs in one LD reference lookup.
-        ld_clump_alids: Most ALIDs in one clump.
+        ld_matrix_variants: Most variants in one LD matrix.
+        ld_proxies_variants: Most variants in one LD proxy query.
+        ld_reflookup_variants: Most variants in one LD reference lookup.
+        ld_clump_variants: Most variants in one clump.
     """
 
     lookup_variants: int = 1000
@@ -60,10 +60,10 @@ class Limits:
     range_analyses: int = 10
     analysis_analyses: int = 10
     result_rows: int = 100_000
-    ld_matrix_alids: int = 500
-    ld_proxies_alids: int = 1000
-    ld_reflookup_alids: int = 10_000
-    ld_clump_alids: int = 300_000
+    ld_matrix_variants: int = 500
+    ld_proxies_variants: int = 1000
+    ld_reflookup_variants: int = 10_000
+    ld_clump_variants: int = 400_000
 
     @classmethod
     def from_status(cls, status: Mapping[str, Any]) -> Limits:

@@ -9,6 +9,22 @@ Newest entry first. Each entry: what changed, the evidence (commands, results, c
 - Gateway: opengwas/opengwas-gateway @ `452c6cb` (19 Nov 2026). `Authorization: Bearer <OpenGWAS JWT>`, JWT validity 14 days, Data API under `/ogdb/*`, `429` with `X-Allowance-*`, and `X-Service-Key` for services.
 - Live API: `http://host.lima.internal:6433`, `/openapi.json`, `/docs`, `/redoc`.
 
+## 2026-12-15 - #132 and #108: LD speaks CPRA; one `ld=` names the LD resource
+
+- **Upstream:** ogdb-api `8bae358` on 6433 (`image_digest` `sha256:53a6c415…e87c`). LD requests take `variants` (the API ignores `alids` and answers `400 variants: Field required`), rows carry `cpra`/`ref`/`alt` with r signed for ALT, and metadata adds `chosen`, `chromosomes_not_held`, `kb`/`kb_source`. The registry serves Pan-UKB EUR (`OGL-00006`, `panukb-EUR-X-k15-cpra`, `t_far` = `t_partner` = 0.001, `far_bp` 8,032,456) as EUR's default, and HGDP+1kGP EUR (`OGL-00001`, `t_partner` 0.01) as non-default.
+- **Changed (the owner's 15 Dec decisions):**
+  - `variants=` replaces `alids=`; `Limits.ld_*_alids` become `ld_*_variants`, with no alias.
+  - `ld=` replaces `ancestry=`/`store=` on every LD function and in `tophits(clump=...)`. A three-letter code is sent as `ancestry` (the API picks its default); anything else is sent as `store` (an `OGL-` id or a label).
+  - `ld_proxies(kb=None)` leaves the window to the API, which uses the resource's reach. opengwaspy used to send 10,000, which Pan-UKB refuses as `window_over_far`. The Local Source now defaults the same way.
+  - `LDRefusal` adds `store`, `t_partner` and `chromosome`. Its advice names `t_partner` within `near_bp`, and leaves that clause out when it adds nothing (Pan-UKB).
+  - Fixed: `compat.tophits` took the first EUR row of `ld_stores()` (HGDP+1kGP). It now takes the ancestry's `default` row. Its answerability check honours `t_partner`, and its refusal says which limit was hit.
+- **Found:**
+  - A CPRA with REF and ALT reversed fails the *job* (`JobFailed`, request error) rather than being refused at submission.
+  - That message includes the server's store path (`/data/opengwasdb/ld-stores/…`).
+  - Not yet filed upstream; to raise with #133 (structured refusals).
+- **Checks:** ruff, mypy (83 files), `pytest` 428 passed (98%), `mkdocs build --strict`. Live `tests/test_live_ld.py`: 6 passed. The LD guide was re-recorded on 6433.
+- **Not here:** MCP's LD tools still resolve rsIDs through the ALID column (#135); the Local Source's LD Stores are format 0.3, with ALID rows (#138).
+
 ## 2026-12-15 - #130: CPRA rows on the API Source; the clump counts no longer doubled
 
 - **Upstream:** 6433 serves ogdb-api `8bae358` (ogquery 0.16.0, `image_digest` `sha256:53a6c4155fd5f8b9cbbbfb6385aa7676bde0b7c8b0b8bcf38012567d6404e87c`, catalog `4365d1f5ae00dbea`), the format-0.4.0 cutover (ogdb-api#244 and its follow-ups). Before this change, `pytest -m live` on `main` (`0639332`) failed 13 of 36: LD calls refused (`variants: Field required`), `KeyError: 'alid'`, `rs0` refused as no rsID, the compat EUR clump on HGDP+1kGP's `t_partner`, and the threshold and clump-summary tests.

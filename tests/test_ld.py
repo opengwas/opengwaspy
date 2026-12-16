@@ -7,7 +7,15 @@ import respx
 
 from opengwaspy.client import Client
 from opengwaspy.errors import LDRefusal, ProtocolError, error_from_response
-from opengwaspy.ld import ld_clump, ld_matrix, ld_proxies, ld_reflookup, ld_region, ld_stores
+from opengwaspy.ld import (
+    ld_clump,
+    ld_matrix,
+    ld_proxies,
+    ld_reflookup,
+    ld_region,
+    ld_stores,
+    resource,
+)
 from tests.fakes import JobServer, fake_client
 
 BASE = "http://api.test"
@@ -27,80 +35,99 @@ def client() -> Client:
 
 def answer(endpoint: str, body: dict[str, Any]) -> list[dict[str, Any]]:
     if endpoint.endswith(("matrix", "region")):
-        alids = body.get("alids", ["1:1:A:G", "1:2:C:T"])
+        alids = body.get("variants", ["1:1:A:G", "1:2:C:T"])
         held = [a for a in alids if not a.startswith("9:")]
         n = len(held)
         return [
             {
-                "alid": a,
-                "a1": "A",
-                "a2": "G",
+                "cpra": a,
+                "ref": "A",
+                "alt": "G",
                 "r": [1.0 if i == j else (None if i + j == 1 else 0.5) for j in range(n)],
             }
             for i, a in enumerate(held)
         ]
     if endpoint.endswith("proxies"):
         return [
-            {"query": a, "proxy": "p", "r": 0.9, "r2": 0.81, "distance": 5} for a in body["alids"]
+            {"query": a, "proxy": "p", "r": 0.9, "r2": 0.81, "distance": 5}
+            for a in body["variants"]
         ]
     if endpoint.endswith("reflookup"):
-        return [{"alid": a, "present": not a.startswith("9:")} for a in body["alids"]]
+        return [{"cpra": a, "present": not a.startswith("9:")} for a in body["variants"]]
     return [
-        {"alid": a, "lead": body["alids"][0], "r": 1.0, "score": s}
-        for a, s in zip(body["alids"], body["scores"], strict=True)
+        {"cpra": a, "lead": body["variants"][0], "r": 1.0, "score": s}
+        for a, s in zip(body["variants"], body["scores"], strict=True)
     ]
 
 
 def meta(endpoint: str, body: dict[str, Any]) -> dict[str, Any]:
-    return {**STORE_META, "absent": [a for a in body.get("alids", []) if a.startswith("9:")]}
+    absent = [a for a in body.get("variants", []) if a.startswith("9:")]
+    chosen = "ancestry_default" if "ancestry" in body else "user"
+    not_held = ["9"] if absent else []
+    return {**STORE_META, "absent": absent, "chosen": chosen, "chromosomes_not_held": not_held}
 
 
 @respx.mock
 def test_matrix_is_square_with_nan_for_unheld_pairs(client: Client) -> None:
     server = JobServer(BASE, answer, metadata=meta)
-    m = ld_matrix(["1:1:A:G", "1:2:C:T", "9:9:A:C"], ancestry="eur", client=client)
-    assert server.bodies[0][1] == {"ancestry": "EUR", "alids": ["1:1:A:G", "1:2:C:T", "9:9:A:C"]}
+    m = ld_matrix(["1:1:A:G", "1:2:C:T", "9:9:A:C"], ld="eur", client=client)
+    assert server.bodies[0][1] == {"ancestry": "EUR", "variants": ["1:1:A:G", "1:2:C:T", "9:9:A:C"]}
     assert list(m.index) == ["1:1:A:G", "1:2:C:T"] and list(m.columns) == ["1:1:A:G", "1:2:C:T"]
     assert m.loc["1:1:A:G", "1:1:A:G"] == 1.0 and math.isnan(m.to_numpy()[0, 1])
     assert m.attrs["absent"] == ["9:9:A:C"]
     assert m.attrs["t_far"] == 0.03 and m.attrs["store"] == "eur"
-    assert m.attrs["variants"][0] == {"alid": "1:1:A:G", "a1": "A", "a2": "G"}
+    assert m.attrs["variants"][0] == {"cpra": "1:1:A:G", "ref": "A", "alt": "G"}
+    assert m.index.name == "cpra" and m.attrs["chosen"] == "ancestry_default"
+    assert m.attrs["chromosomes_not_held"] == ["9"]
 
 
 @respx.mock
 def test_matrix_fill_store_and_limits(client: Client) -> None:
-    server = JobServer(BASE, answer, metadata=meta, limits={"ld_matrix_alids": 2})
-    ld_matrix(["1:1:A:G", "1:2:C:T"], store="s1", fill=0.0, client=client)
-    assert server.bodies[0][1] == {"store": "s1", "alids": ["1:1:A:G", "1:2:C:T"], "fill": 0.0}
-    with pytest.raises(ValueError, match="at most 2 ALIDs"):
-        ld_matrix(["1:1:A:G", "1:2:C:T", "1:3:A:T"], ancestry="EUR", client=client)
+    server = JobServer(BASE, answer, metadata=meta, limits={"ld_matrix_variants": 2})
+    ld_matrix(["1:1:A:G", "1:2:C:T"], ld="s1", fill=0.0, client=client)
+    assert server.bodies[0][1] == {"store": "s1", "variants": ["1:1:A:G", "1:2:C:T"], "fill": 0.0}
+    with pytest.raises(ValueError, match="at most 2 variants"):
+        ld_matrix(["1:1:A:G", "1:2:C:T", "1:3:A:T"], ld="EUR", client=client)
     with pytest.raises(ValueError, match="distinct; repeated: 1:1:A:G"):
-        ld_matrix(["1:1:A:G", "1:1:A:G"], ancestry="EUR", client=client)
+        ld_matrix(["1:1:A:G", "1:1:A:G"], ld="EUR", client=client)
 
 
-@pytest.mark.parametrize("kw", [{}, {"ancestry": "EUR", "store": "s"}])
-def test_exactly_one_store(client: Client, kw: dict[str, str]) -> None:
-    with pytest.raises(ValueError, match="exactly one LD store"):
-        ld_reflookup("1:1:A:G", client=client, **kw)
+@pytest.mark.parametrize(
+    ("ld", "fields"),
+    [
+        ("EUR", {"ancestry": "EUR"}),
+        ("afr", {"ancestry": "AFR"}),
+        ("OGL-00006", {"store": "OGL-00006"}),
+        ("panukb-EUR-X-k15-cpra", {"store": "panukb-EUR-X-k15-cpra"}),
+    ],
+)
+def test_ld_names_an_ancestry_or_a_resource(ld: str, fields: dict[str, str]) -> None:
+    assert resource(ld) == fields
+
+
+@pytest.mark.parametrize("ld", ["", "  ", None])
+def test_ld_is_required(client: Client, ld: Any) -> None:
+    with pytest.raises(ValueError, match="name an LD resource with ld="):
+        ld_reflookup("1:1:A:G", ld=ld, client=client)
 
 
 @respx.mock
 def test_empty_matrix_and_malformed_rows(client: Client) -> None:
     JobServer(
         BASE,
-        lambda e, b: [] if b["alids"] == ["9:9:A:C"] else [{"alid": "1:1:A:G", "r": [1.0, 0.2]}],
+        lambda e, b: [] if b["variants"] == ["9:9:A:C"] else [{"cpra": "1:1:A:G", "r": [1.0, 0.2]}],
         metadata=meta,
     )
-    empty = ld_matrix(["9:9:A:C"], ancestry="EUR", client=client)
+    empty = ld_matrix(["9:9:A:C"], ld="EUR", client=client)
     assert empty.empty and empty.attrs["absent"] == ["9:9:A:C"]
     with pytest.raises(ProtocolError, match="not square"):
-        ld_matrix(["1:1:A:G"], ancestry="EUR", client=client)
+        ld_matrix(["1:1:A:G"], ld="EUR", client=client)
 
 
 @respx.mock
 def test_region(client: Client) -> None:
     server = JobServer(BASE, answer, metadata=meta)
-    m = ld_region("chr10", 100, 50, ancestry="EUR", client=client)
+    m = ld_region("chr10", 100, 50, ld="EUR", client=client)
     assert server.bodies[0][1] == {
         "ancestry": "EUR",
         "chromosome": "10",
@@ -109,18 +136,16 @@ def test_region(client: Client) -> None:
     }
     assert m.shape == (2, 2)
     with pytest.raises(ValueError):
-        ld_region(10, 0, 5, ancestry="EUR", client=client)
+        ld_region(10, 0, 5, ld="EUR", client=client)
 
 
 @respx.mock
 def test_clump(client: Client) -> None:
     server = JobServer(BASE, answer, metadata=meta)
-    frame = ld_clump(
-        ["1:1:A:G", "1:2:C:T"], [5.0, 3.0], r2=0.1, kb=1000, ancestry="EUR", client=client
-    )
+    frame = ld_clump(["1:1:A:G", "1:2:C:T"], [5.0, 3.0], r2=0.1, kb=1000, ld="EUR", client=client)
     assert server.bodies[0][1] == {
         "ancestry": "EUR",
-        "alids": ["1:1:A:G", "1:2:C:T"],
+        "variants": ["1:1:A:G", "1:2:C:T"],
         "scores": [5.0, 3.0],
         "r2": 0.1,
         "kb": 1000,
@@ -130,31 +155,38 @@ def test_clump(client: Client) -> None:
 
 @pytest.mark.parametrize(
     ("scores", "msg"),
-    [([1.0], "one score per ALID"), ([1.0, -1.0], "not negative"), ([1.0, float("nan")], "finite")],
+    [
+        ([1.0], "one score per variant"),
+        ([1.0, -1.0], "not negative"),
+        ([1.0, float("nan")], "finite"),
+    ],
 )
 def test_clump_validation(client: Client, scores: list[float], msg: str) -> None:
     with pytest.raises(ValueError, match=msg):
-        ld_clump(["1:1:A:G", "1:2:C:T"], scores, r2=0.1, kb=10, ancestry="EUR", client=client)
+        ld_clump(["1:1:A:G", "1:2:C:T"], scores, r2=0.1, kb=10, ld="EUR", client=client)
 
 
 @respx.mock
 def test_clump_cap(client: Client) -> None:
-    JobServer(BASE, answer, limits={"ld_clump_alids": 1})
-    with pytest.raises(ValueError, match="at most 1 ALIDs"):
-        ld_clump(["1:1:A:G", "1:2:C:T"], [1, 2], r2=0.1, kb=10, ancestry="EUR", client=client)
+    JobServer(BASE, answer, limits={"ld_clump_variants": 1})
+    with pytest.raises(ValueError, match="at most 1 variants"):
+        ld_clump(["1:1:A:G", "1:2:C:T"], [1, 2], r2=0.1, kb=10, ld="EUR", client=client)
 
 
 @respx.mock
 def test_proxies_and_reflookup_chunk_and_merge_absent(client: Client) -> None:
     server = JobServer(
-        BASE, answer, metadata=meta, limits={"ld_proxies_alids": 2, "ld_reflookup_alids": 2}
+        BASE, answer, metadata=meta, limits={"ld_proxies_variants": 2, "ld_reflookup_variants": 2}
     )
     alids = ["1:1:A:G", "9:9:A:C", "1:3:A:T", "9:8:A:C"]
-    proxies = ld_proxies(alids, ancestry="EUR", client=client)
-    assert [b["alids"] for _, b in server.bodies] == [alids[:2], alids[2:]]
-    assert server.bodies[0][1]["r2"] == 0.8 and server.bodies[0][1]["kb"] == 10_000
+    proxies = ld_proxies(alids, ld="EUR", client=client)
+    assert [b["variants"] for _, b in server.bodies] == [alids[:2], alids[2:]]
+    assert server.bodies[0][1]["r2"] == 0.8 and "kb" not in server.bodies[0][1]
     assert proxies.attrs["absent"] == ["9:9:A:C", "9:8:A:C"]
-    ref = ld_reflookup(alids, ancestry="EUR", client=client)
+    assert proxies.attrs["chromosomes_not_held"] == ["9"]
+    ld_proxies(alids[:1], ld="EUR", kb=500, client=client)
+    assert server.bodies[-1][1]["kb"] == 500
+    ref = ld_reflookup(alids, ld="EUR", client=client)
     assert list(ref["present"]) == [True, False, True, False]
 
 
@@ -191,3 +223,40 @@ def test_refusal_says_what_is_answerable() -> None:
         )
     )
     assert isinstance(bare, LDRefusal) and bare.answerable is None
+
+
+def test_refusal_names_t_partner_and_the_chromosome() -> None:
+    body = {
+        "error": "ld_refusal",
+        "message": "r2=0.005 is below t_partner",
+        "reason": "threshold_below_t_partner",
+        **STORE_META,
+        "t_partner": 0.01,
+        "chromosome": "Y",
+    }
+    error = error_from_response(
+        httpx.Response(422, json=body, request=httpx.Request("POST", "http://x/"))
+    )
+    assert isinstance(error, LDRefusal)
+    assert (error.reason, error.t_partner, error.chromosome) == (
+        "threshold_below_t_partner",
+        0.01,
+        "Y",
+    )
+    assert "or r2 >= 0.01 with kb up to 3,000" in str(error)
+
+
+def test_refusal_from_a_store_whose_t_partner_is_its_t_far() -> None:
+    body = {
+        "error": "ld_refusal",
+        "message": "a 10,000,000 bp window reaches past 8,032,456 bp",
+        "reason": "window_over_far",
+        **STORE_META,
+        "t_far": 0.001,
+        "t_partner": 0.001,
+        "far_bp": 8_032_456,
+    }
+    error = error_from_response(
+        httpx.Response(422, json=body, request=httpx.Request("POST", "http://x/"))
+    )
+    assert str(error).endswith("This store answers r2 >= 0.001 with kb up to 8,032")

@@ -166,9 +166,7 @@ def test_tophits_clump_all_stored(client: Client) -> None:
 @respx.mock
 def test_tophits_clump_settings(client: Client) -> None:
     server = JobServer(BASE, hits, metadata=clump_meta)
-    frame = tophits(
-        "a", clump={"r2": 0.01, "kb": 1000, "ancestry": "EUR", "store": None}, client=client
-    )
+    frame = tophits("a", clump={"r2": 0.01, "kb": 1000, "ld": "eur"}, client=client)
     assert server.bodies[0][1]["clump"] == {"r2": 0.01, "kb": 1000, "ancestry": "EUR"}
     assert frame.attrs["clump"]["r2"] == 0.01
 
@@ -191,7 +189,7 @@ def test_tophits_clumped_truncation_says_leads(client: Client) -> None:
     ("clump", "msg"),
     [
         ({"r2": 0.1, "window": 5}, "unknown clump settings window"),
-        ({"ancestry": "EUR", "store": "x"}, "not both"),
+        ({"ancestry": "EUR"}, "name an LD resource with ld="),
         ("yes", "clump must be"),
     ],
 )
