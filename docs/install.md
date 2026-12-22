@@ -18,11 +18,10 @@ It depends on [httpx](https://www.python-httpx.org/) and [pandas](https://pandas
 
 ## Credentials
 
-Set where the API is, and your key, in the environment:
+Sign in to the OpenGWAS Gateway once. This opens your OpenGWAS profile, where you make a token to paste back:
 
 ```bash
-export OPENGWAS_URL=https://...      # the Data API, or the Gateway once it is live
-export OPENGWAS_TOKEN=...            # a Data API developer key
+opengwaspy login
 ```
 
-See [Authentication](guide/authentication.md) for every setting, the config file, and the Gateway. Then try the [Quickstart](quickstart.md).
+See [Authentication](guide/authentication.md) for saving the token in one project, every setting, and developer keys. Then try the [Quickstart](quickstart.md).

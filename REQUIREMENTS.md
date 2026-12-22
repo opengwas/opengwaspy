@@ -108,12 +108,13 @@ Where the compat layer still differs from OpenGWAS (IDs, stores, available colum
 
 ## 8. Configuration and authentication
 
-- **Configuration precedence:** explicit arguments, then environment variables (`OPENGWAS_URL`, `OPENGWAS_TOKEN`, `OPENGWAS_JWT`), then a user config file in the platform config directory, then defaults. The project directory's `.env` is not read implicitly.
+- **Configuration precedence:** explicit arguments, then environment variables (`OPENGWAS_URL`, `OPENGWAS_TOKEN`, `OPENGWAS_JWT`), then the `OPENGWAS_*` lines of the `.env` in the current directory, then a user config file in the platform config directory, then defaults. (Amended 22 Dec 2026, owner: the project's `.env` is read, so a token can be saved for one project; #145.)
+- **Sign-in** (#145): `opengwaspy login` / `og.login()` opens the user's OpenGWAS profile, reads the pasted token without echo, checks its shape, audience and expiry and that the Gateway accepts it, and saves it globally (user config) or locally (`./.env`). An expired token is refused before any request; a 401 says how to sign in again. A developer key needs an explicit URL and is never sent to the Gateway by default.
 - **Auth providers** are an interface: `apply(request)`, and `refresh()` on 401.
   - `DeveloperKey`: a Data API developer key, as a Bearer token, used directly against the Data API.
   - `OpenGWASToken`: an OpenGWAS JWT (today issued at `api.opengwas.io/profile`, valid 14 days), sent to the Gateway.
   - `GatewayLogin` (later): the Gateway's final user flow, for example an OAuth device or browser login with token refresh. It is added without changing callers' code.
-- **Base URL profiles** (as `select_api` had): `gateway` (the default once the Gateway is live, with prefix `/ogdb`), `direct` (the Data API), and `dev`. Paths are resolved as in §5.1.
+- **Base URL profiles** (as `select_api` had): `gateway` (the default since 22 Dec 2026, `https://api.opengwas.io/ogdb`, og-dev-hub ADR 0007), `direct` (the Data API), and `dev`. Paths are resolved as in §5.1.
 - Tokens are stored only where the user chooses, with file mode 0600, and are never logged or shown in `repr`.
 
 ## 9. Documentation

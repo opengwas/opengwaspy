@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import warnings
-import webbrowser
 from typing import Any
 
 import pandas as pd
 
 import opengwaspy as og
+from opengwaspy.auth import PROFILE_URL
 from opengwaspy.compat._ids import legacy_ids, resolve
-from opengwaspy.config import PROFILES, save_setting
+from opengwaspy.config import PROFILES
+from opengwaspy.signin import LoginError, login
 
 __all__ = [
     "get_jwt",
@@ -23,7 +24,7 @@ __all__ = [
 ]
 
 #: Where an OpenGWAS token is issued.
-URL_OBTAIN_JWT = "https://api.opengwas.io/profile/"
+URL_OBTAIN_JWT = PROFILE_URL
 
 #: ieugwaspy's API keys, as opengwaspy profiles.
 API_KEYS: dict[str, str] = {
@@ -73,18 +74,15 @@ def select_api(key: str = "public") -> dict[str, Any] | None:
 def get_jwt() -> None:
     """Get an OpenGWAS token and save it, as ieugwaspy's ``get_jwt`` did.
 
-    Opens the OpenGWAS profile page, asks you to paste the token, and saves it
+    The same as :func:`opengwaspy.login`: opens your OpenGWAS profile, asks you
+    to paste the token (it is not shown), checks it with the API, and saves it
     as ``jwt`` in your user config file (mode 0600). ieugwaspy saved it to
     ``.ieugwaspy.json`` in the working directory instead.
     """
-    webbrowser.open(URL_OBTAIN_JWT)
-    token = input("Paste your token (JWT) like ey****.******.******:\n").strip()
-    if not token:
-        print("No token given; nothing saved.")
-        return
-    path = save_setting("jwt", token)
-    og.configure(jwt=token)
-    print(f"\nYour token has been saved to {path}")
+    try:
+        login()
+    except LoginError as exc:
+        print(f"Nothing saved: {exc}")
 
 
 def gwasinfo(id: list[str] | str | None = None) -> pd.DataFrame:

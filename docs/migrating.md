@@ -22,7 +22,7 @@ Either way, results are pandas DataFrames, not JSON. The compat functions put ie
 | ieugwaspy 1.0.6 | `opengwaspy.compat` | Native | Status |
 |---|---|---|---|
 | `select_api(key)` | `select_api(key)`: `public` is the Gateway, `dev` a local Data API, or a URL | `og.configure(url=...)` | Same |
-| `get_jwt()` | `get_jwt()`: saves the token to your user config file (mode 0600), not `.ieugwaspy.json` | `og.configure(jwt=...)` | Differs: where the token is kept |
+| `get_jwt()` | `get_jwt()`: the same as `og.login()`; checks the token, and saves it to your user config file (mode 0600), not `.ieugwaspy.json` | `og.login()`, or `opengwaspy login` | Differs: where the token is kept |
 | `status()` | `status()` | `og.status()` | Differs: the Data API's own status fields |
 | `user()` | `user()` | `og.user()` | Differs: the Data API's view of you (`role`, `tier`) |
 | `gwasinfo(id=[])` | `gwasinfo(id)`: adds `trait` | `og.gwasinfo(ids)` | Differs: IDs (see below) and columns |

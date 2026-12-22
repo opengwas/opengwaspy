@@ -194,9 +194,34 @@ def test_401_raises_after_one_refresh(clock: FakeClock) -> None:
 @respx.mock
 def test_401_with_fixed_token_raises(clock: FakeClock) -> None:
     route = respx.get(f"{BASE}/api/user").mock(return_value=err(401, "unauthorized"))
-    with pytest.raises(AuthError):
+    with pytest.raises(AuthError) as caught:
         make(clock).get("api/user")
     assert route.call_count == 1
+    assert caught.value.status == 401 and caught.value.error == "unauthorized"
+    # The refusal says what to do about the credential (#145).
+    assert "Check the developer key" in caught.value.message
+
+
+@respx.mock
+def test_401_with_an_opengwas_token_says_how_to_sign_in(clock: FakeClock) -> None:
+    from opengwaspy.auth import OpenGWASToken
+
+    respx.get(f"{BASE}/api/user").mock(return_value=err(401, "unauthorized"))
+    transport = Transport(
+        Config(base_url=BASE, auth=OpenGWASToken("a.b.c")),
+        client=httpx.Client(),
+        sleep=clock.sleep,
+    )
+    with pytest.raises(AuthError, match="opengwaspy login"):
+        transport.get("api/user")
+
+
+@respx.mock
+def test_403_is_not_given_sign_in_advice(clock: FakeClock) -> None:
+    respx.get(f"{BASE}/api/user").mock(return_value=err(403, "forbidden"))
+    with pytest.raises(AuthError) as caught:
+        make(clock).get("api/user")
+    assert "opengwaspy login" not in caught.value.message
 
 
 @respx.mock

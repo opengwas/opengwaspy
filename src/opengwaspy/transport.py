@@ -33,6 +33,7 @@ from typing import Any
 import httpx
 
 from opengwaspy import __version__
+from opengwaspy.auth import advice_for
 from opengwaspy.config import Config
 from opengwaspy.errors import (
     APIError,
@@ -200,6 +201,14 @@ class Transport:
             if self._is_transient(error) and attempt < self.config.max_attempts:
                 self.sleep(self._backoff(attempt))
                 continue
+            if isinstance(error, AuthError) and error.status == 401:
+                error = AuthError(
+                    error.status,
+                    error.error,
+                    f"{error.message} {advice_for(self.config.auth)}".strip(),
+                    request_id=error.request_id,
+                    extra=error.extra,
+                )
             raise error
 
     # Internals

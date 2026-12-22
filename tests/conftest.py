@@ -57,3 +57,19 @@ def live_api() -> LiveAPI:
     if settings is None:
         pytest.skip("live API not configured: set OPENGWAS_URL and OPENGWAS_TOKEN or create .env")
     return settings
+
+
+@pytest.fixture(autouse=True)
+def _no_user_settings(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> Path:
+    """Keep the developer's own config file and project ``.env`` out of every test.
+
+    Config.load reads the user config file and ``./.env`` by default; here both
+    point to an empty directory. A test that wants them passes its own paths.
+    """
+    home = tmp_path_factory.mktemp("settings")
+    monkeypatch.setenv("OPENGWAS_CONFIG", str(home / "config.toml"))
+    monkeypatch.setattr("opengwaspy.config.dotenv_path", lambda: home / ".env")
+    monkeypatch.setattr("opengwaspy.signin.dotenv_path", lambda: home / ".env")
+    return home

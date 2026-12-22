@@ -179,3 +179,18 @@ def fake_client(base: str = "http://api.test") -> Client:
         wall_clock=clock.time,
     )
     return Client(transport=transport)
+
+
+def make_jwt(expires_in: float = 14 * 86400, aud: object = "api.opengwas.io", **claims: Any) -> str:
+    """An unsigned JWT-shaped token with these claims (opengwaspy never checks signatures)."""
+    import base64
+    import json
+    import time
+
+    def part(obj: object) -> str:
+        return base64.urlsafe_b64encode(json.dumps(obj).encode()).rstrip(b"=").decode()
+
+    now = int(time.time())
+    body = {"sub": "someone@example.org", "iat": now, "exp": now + int(expires_in), "aud": aud}
+    body.update(claims)
+    return f"{part({'alg': 'RS256', 'typ': 'JWT'})}.{part(body)}.c2lnbmF0dXJl"

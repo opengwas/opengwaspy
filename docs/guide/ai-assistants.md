@@ -23,20 +23,13 @@ uvx --from "opengwaspy[mcp] @ git+https://github.com/opengwas/opengwaspy" opengw
 
 The server uses the usual opengwaspy configuration (see [Authentication](authentication.md)). Never paste a credential into the chat, and never give one to the assistant: no tool takes one, and none is ever shown.
 
-**Users: an OpenGWAS token, through the Gateway.** Get a token from your [OpenGWAS profile](https://api.opengwas.io/profile/), and save it in your opengwaspy config file:
+**Users: an OpenGWAS token, through the Gateway.** Sign in once in a terminal. This opens your [OpenGWAS profile](https://api.opengwas.io/profile/), where you make a token to paste back, and saves the token in your opengwaspy config file:
 
 ```bash
-python -c "import opengwaspy.compat as c; c.get_jwt()"   # opens the profile page; paste the token
+opengwaspy login
 ```
 
-Then add `profile = "gateway"` to the config file (`~/.config/opengwaspy/config.toml` on Linux):
-
-```toml
-profile = "gateway"
-jwt = "..."
-```
-
-A token lasts 14 days, and getting a new one revokes the old. When it expires, a tool says so. Save the new token the same way, and the running server uses it on the next call, with no restart. You can also set the token as `OPENGWAS_JWT` in the assistant's MCP settings, but then a new token needs a change there, and a restart.
+A token lasts 14 days, and getting a new one revokes the old. When it expires, a tool says so. Run `opengwaspy login` again, and the running server uses the new token on the next call, with no restart. A token saved with `opengwaspy login --local` is read from the `.env` in the server's working directory. You can also set the token as `OPENGWAS_JWT` in the assistant's MCP settings, but then a new token needs a change there, and a restart.
 
 **Developers: a Data API developer key.** Set `OPENGWAS_URL` and `OPENGWAS_TOKEN`, as for opengwaspy itself.
 
