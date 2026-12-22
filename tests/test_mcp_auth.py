@@ -194,3 +194,16 @@ def test_reloading_auth() -> None:
     assert isinstance(auth.current, DeveloperKey)
     assert "k1234" not in repr(auth)
     assert isinstance(OpenGWASToken("t1234"), OpenGWASToken)
+
+
+def test_reloading_auth_replaces_an_expired_token() -> None:
+    from opengwaspy.errors import AuthError
+    from tests.fakes import make_jwt
+
+    expired, fresh = OpenGWASToken(make_jwt(expires_in=-5)), OpenGWASToken(make_jwt())
+    providers: list[Any] = [expired, fresh]
+    auth = ReloadingAuth(lambda: providers.pop(0) if len(providers) > 1 else providers[0])
+    assert auth.headers() == fresh.headers()
+    stuck = ReloadingAuth(lambda: expired)
+    with pytest.raises(AuthError, match="expired"):
+        stuck.headers()

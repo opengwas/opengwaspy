@@ -4,9 +4,10 @@ opengwaspy succeeds ieugwaspy. It queries OpenGWAS metadata, associations,
 top hits, PheWAS, variants and LD through the job-based Data API, and returns
 pandas DataFrames.
 
-The functions at the top level use a default :class:`Client`, configured from
-the environment (``OPENGWAS_URL``, ``OPENGWAS_TOKEN``) and the config file on
-first use. Call :func:`configure` to change it.
+The functions at the top level use a default :class:`Client`, configured on
+first use from the environment, the project's ``.env`` and the user config
+file. It calls the OpenGWAS Gateway with the OpenGWAS token saved by
+:func:`login` (or ``opengwaspy login``). Call :func:`configure` to change it.
 """
 
 __version__ = "0.0.1.dev0"
@@ -35,6 +36,7 @@ from opengwaspy.local import LocalSource, local
 from opengwaspy.metadata import gwasinfo, gwasinfo_files, gwasinfo_search
 from opengwaspy.rho import rho
 from opengwaspy.service import batches, status, user
+from opengwaspy.signin import LoginError, auth_status, login, logout
 from opengwaspy.source import LocalUnsupported, Source
 from opengwaspy.variants import variants_chrpos, variants_rsid
 
@@ -54,6 +56,7 @@ __all__ = [
     "Limits",
     "LocalSource",
     "LocalUnsupported",
+    "LoginError",
     "NoAuth",
     "NotImplementedByServer",
     "OpenGWASError",
@@ -66,6 +69,7 @@ __all__ = [
     "associations",
     "associations_analysis",
     "associations_range",
+    "auth_status",
     "batches",
     "configure",
     "get_client",
@@ -79,6 +83,8 @@ __all__ = [
     "ld_region",
     "ld_stores",
     "local",
+    "login",
+    "logout",
     "phewas",
     "rho",
     "run_many",

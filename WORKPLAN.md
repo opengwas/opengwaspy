@@ -20,7 +20,7 @@ This file does not track status, so it never disagrees with the board. It keeps:
 | #4 **Every Data API operation has a native opengwaspy function** | service, metadata, associations (+range, +analysis), top hits, PheWAS, variants, LD; DataFrame results with provenance; chunking | filed when #3 lands | #3 |
 | #5 **ieugwaspy users can migrate to opengwaspy** | the compat layer, client-side proxies and clumping through the LD operations, PheWAS `pval` filtering, rsID↔ALID mapping, refusals, migration guide, ported usage notebook | filed when #4 lands | #4 |
 | #6 **opengwaspy has a published documentation site** | MkDocs Material, user guide, API reference, executed examples, GitHub Pages deployment | #17, #18 | #2 (site skeleton); grows with #4, #5 |
-| #7 **opengwaspy works through the Gateway** | `/ogdb` prefix, OpenGWAS JWT provider, `X-Allowance-*` handling, the final login flow behind the auth interface, live tests through the Gateway | filed when the Gateway's auth is decided | #3; the Gateway's user auth workflow (opengwas-gateway) |
+| #7 **opengwaspy works through the Gateway** | `/ogdb` prefix, OpenGWAS JWT provider, `X-Allowance-*` handling, the login flow behind the auth interface, live tests through the Gateway | #145 | #3; the Gateway (live at `api.opengwas.io/ogdb` since 16 Dec 2026) |
 | #8 **opengwaspy is released on PyPI** | versioning, changelog, trusted publishing, release checklist, ieugwaspy pointing to its successor | filed at release | #4, #5, #6; owner approval |
 | #60 **opengwaspy can find analyses by search** | `gwasinfo_search()` over the API's `/api/gwasinfo/search` (`contains` and FTS5 `fulltext`, filters, paging, typed errors); docs and examples. Proposed defaults in the epic: name `gwasinfo_search`, `limit=100`, POST | #61, #62 | #4; ogdb-api #141, #142 (served on 6433 since 19 Nov 2026) |
 | #70 **opengwaspy uses the Data API's PheWAS threshold, server clumping and OpenGWAS ID resolution** | PheWAS `threshold` (#67), top hits `clump` (#68), OpenGWAS IDs and batches resolved on the server (#69), docs (#71); removes the client-side workarounds | #67–#69, #71 | ogdb-api#162 (#165–#167 merged 21 Nov 2026); 6433 redeployed from ogdb-api `main` |
@@ -33,6 +33,11 @@ This file does not track status, so it never disagrees with the board. It keeps:
 Order: #2, then #3 and #6's skeleton, then #4, then #5. #60 any time after #4. #7 starts its interface work in #3 (the auth provider, #12), and its integration waits on the Gateway. #8 last.
 
 ## Decisions
+
+**22 Dec 2026** (owner, the Gateway is live; #145)
+- **Sign-in:** `opengwaspy login` sends the user to their OpenGWAS profile to make a token (JWT), then saves the pasted token in an environment file, global (the user config file) or local (the project's `.env`), used for later sessions until it expires. So a project's `.env` is now read (REQUIREMENTS §8 amended).
+- **Developer mode** keeps a developer key against ogdb-api directly (`OPENGWAS_URL` + `OPENGWAS_TOKEN`).
+- **The Gateway is the default URL** (`https://api.opengwas.io/ogdb`, og-dev-hub ADR 0007).
 
 **15 Dec 2026** (owner, planning the CPRA cutover; epics #128 and #129, following opengwasr#53 and its ADR 0007)
 - **Two epics:** the API Source (#128) merges first, because 6433 serves format 0.4.0 now. The Local Source (#129) follows on its own PRs. #108 moves to #128; #87's open tickets (#115, #117) move to #129, and #87 is paused.
@@ -79,7 +84,7 @@ Order: #2, then #3 and #6's skeleton, then #4, then #5. #60 any time after #4. #
 
 | Question | Waiting on | Affects |
 |---|---|---|
-| The Gateway's final user sign-in flow (device flow, browser, API keys?) and token lifetime | opengwas-gateway | #7 |
+| A sign-in flow that renews itself (device flow, browser login), replacing the pasted 14-day token | opengwas-gateway, opengwas-portal#1 | #7 |
 | Under load, the API refuses ordinary searches with `400 query_too_broad` (a 1 s clock-time budget), which clients do not retry. Asked for `503` with `Retry-After` instead, which opengwaspy already retries | opengwas/ogdb-api#164 | `gwasinfo_search` |
 | ieugwaspy's README and PyPI page pointing to opengwaspy | owner (MRCIEU repo) | #58 |
 | PyPI trusted publisher and the `pypi` environment; the first tag | owner | #57 |

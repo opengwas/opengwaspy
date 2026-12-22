@@ -4,7 +4,7 @@ OpenGWAS tokens last 14 days, and getting a new one revokes the old. A server
 started by an AI assistant may run for longer than that. On a 401, or when no
 credential was configured, :class:`ReloadingAuth` reads the configuration again,
 so a token saved to the opengwaspy config file (for example by
-``opengwaspy.compat.get_jwt()``) is used on the next call, with no restart.
+``opengwaspy login``) is used on the next call, with no restart.
 An ``OPENGWAS_JWT`` in the server's environment cannot change while it runs:
 the assistant's settings must be updated, and the server restarted.
 """
@@ -17,6 +17,7 @@ from collections.abc import Callable
 
 from opengwaspy.auth import AuthProvider
 from opengwaspy.config import ConfigError
+from opengwaspy.errors import AuthError
 
 __all__ = ["ReloadingAuth"]
 
@@ -43,8 +44,17 @@ class ReloadingAuth:
             return self._current
 
     def headers(self) -> dict[str, str]:
-        """The current provider's headers."""
-        return self.current.headers()
+        """The current provider's headers.
+
+        If the current token has expired, the configuration is read again first,
+        so a token saved since (``opengwaspy login``) is used.
+        """
+        try:
+            return self.current.headers()
+        except AuthError:
+            if not self.refresh():
+                raise
+            return self.current.headers()
 
     def refresh(self) -> bool:
         """Reload the configuration; True if the credential changed."""

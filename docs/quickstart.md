@@ -1,14 +1,13 @@
 # Quickstart
 
-## 1. Install and set your key
+## 1. Install and sign in
 
 ```bash
 pip install "opengwaspy @ git+https://github.com/opengwas/opengwaspy"
-export OPENGWAS_URL=https://...       # the Data API you were given
-export OPENGWAS_TOKEN=...             # your developer key
+opengwaspy login                      # opens your OpenGWAS profile; paste the token you make there
 ```
 
-See [Authentication](guide/authentication.md) for other ways to set these, and for the Gateway.
+See [Authentication](guide/authentication.md) for saving the token in one project, and for developer keys.
 
 ## 2. Check who you are
 

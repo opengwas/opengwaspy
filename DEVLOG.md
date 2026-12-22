@@ -6,8 +6,52 @@ Newest entry first. Each entry: what changed, the evidence (commands, results, c
 
 - Data API contract: `../ogdb-api/SPECIFICATION.md`, `../ogdb-api/docs/gateway-contract.md`, `../ogdb-api/docs/client-mapping.md` (read 19 Nov 2026 at ogdb-api `main`).
 - ieugwaspy 1.0.6: `../ieugwaspy` (MRCIEU/ieugwaspy).
-- Gateway: opengwas/opengwas-gateway @ `452c6cb` (19 Nov 2026). `Authorization: Bearer <OpenGWAS JWT>`, JWT validity 14 days, Data API under `/ogdb/*`, `429` with `X-Allowance-*`, and `X-Service-Key` for services.
+- Gateway: opengwas/opengwas-gateway @ `9df8ce6` (re-read 22 Dec 2026; first read at `452c6cb`, 19 Nov 2026), live at `https://api.opengwas.io/ogdb` (og-dev-hub ADR 0007). `Authorization: Bearer <OpenGWAS JWT>`, JWT validity 14 days, Data API under `/ogdb/*`, `429` with `X-Allowance-*`, and `X-Service-Key` for services.
 - Live API: `http://host.lima.internal:6433`, `/openapi.json`, `/docs`, `/redoc`.
+
+## 2026-12-22 - #145: sign in to the Gateway with `opengwaspy login`
+
+**Ask** (owner, 22 Dec): the Gateway is live. Add a flow that sends the user to api.opengwas.io to make a JWT, saves the pasted token in an environment file (global or local), and uses it until it expires. Developer mode keeps a developer key against ogdb-api.
+
+**How the Gateway takes a token** (opengwas/opengwas-gateway `9df8ce6`, `app/auth/`, read 22 Dec 2026; og-dev-hub ADR 0007):
+- `Authorization: Bearer <JWT>`, RS256, `aud` `api.opengwas.io`, valid 14 days from `iat`;
+- `iat` must equal the user's latest `jwt_timestamp`, so a new token revokes the old one;
+- every route but `/ogdb/docs` and `/ogdb/openapi.json` needs a token, `/api/status` included;
+- a refusal is `401 {"error": "unauthorized", "message": ...}`;
+- upstream, the Gateway replaces `Authorization` with its own key and sends `X-OGDB-User`;
+- `X-API-Source` is logged (opengwaspy already sent it).
+
+**Live Gateway:** `https://api.opengwas.io/ogdb/docs` answered 200 with `X-Gateway-Build: 20261216.1432-bc9aff1`.
+
+**Built:**
+- `opengwaspy login [--local] [--no-browser] [--no-check] [--url]`, `logout [--local]` and `auth [--check]`, plus `og.login()`, `og.logout()` and `og.auth_status()` (`signin.py`, `cli.py`).
+- Login reads the token with `getpass` (or one line from a pipe). It checks the shape, `aud` and `exp`, and that `GET api/user` through the Gateway accepts it. It saves to the user config file or `./.env`, at mode 0600, warns if git doesn't ignore `.env`, and warns if a higher-precedence credential shadows the one saved.
+- `Config.load` reads `./.env` (only `OPENGWAS_*`) between the environment and the user config file. It records `auth_source`. The default URL is the Gateway. A developer key with no URL is a `ConfigError`.
+- `OpenGWASToken` reads `exp` and `aud` without verifying them. It refuses to send an expired token (`AuthError` `token_expired`), and warns once under 2 days. The transport adds sign-in advice to a 401. The MCP server's `ReloadingAuth` reloads on an expired token. `compat.get_jwt()` calls `login()`.
+- The module is `signin.py`, because a `login.py` would be shadowed by the `og.login` function.
+- Docs: the authentication guide is rewritten; install, quickstart, AI assistants, migrating, the reference, REQUIREMENTS §8, WORKPLAN decisions and the changelog are updated.
+
+**Evidence:**
+- `uv run pytest`: 470 passed, coverage 98.16%. `ruff format --check`, `ruff check`, `mypy` (86 files) and `mkdocs build --strict` are clean.
+- Live, on 6433 at ogdb-api `a2eedc1` (image `sha256:0cf9b111…5d41`, ogquery 0.16.0): `test_live_ld`, `test_live_hits` and `test_live_smoke` gave 14 passed, so ogdb-api#304's deploy needs no client fix.
+- Real Gateway, one request each:
+  - no token gave `401 unauthorized`, "Missing token…", plus our advice;
+  - a forged JWT gave `401 unauthorized`, "Invalid token…".
+  Both were raised as `AuthError`.
+- `opengwaspy auth --check` from the repo (dev `.env`) gave the developer key from `.env` at 6433, and the API named the user.
+
+**Not tested:** a login with a real OpenGWAS token through the Gateway. No token is available to agents, so the owner needs to run `opengwaspy login` once.
+
+**Changed locally:** `opengwaspy/.env` was 0644. Now that it is read implicitly, opengwaspy warned, so it is now 0600.
+
+**API watch (22 Dec):** nothing merged in ogdb-api since 16 Dec changes the client:
+- #307 records decisions;
+- #309 is server-side `X-OGDB-User` and the query hash.
+Open issues that will:
+- ogdb-api#316, ogquery 0.19: the `top_hits` reshape, `n_basis`, per-chromosome `t_far` and structured LD refusals (feeds #142 and #133);
+- #311, identity refusals;
+- #312 and #313, align.
+ogquery is at 0.20.0 (0.17 CLI and exit codes, 0.18 `n_basis`, 0.19 per-chromosome r2 and refusal fields, 0.20 `POSITION_MISSING` and `UnreadableRelease`). #129 targets `>=0.16,<0.17`, so it should follow whatever ogdb-api pins.
 
 ## 2026-12-15 - #132 and #108: LD speaks CPRA; one `ld=` names the LD resource
 

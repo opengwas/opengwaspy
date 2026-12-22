@@ -13,7 +13,7 @@ import opengwaspy.client as client_module
 import opengwaspy.compat as compat
 from opengwaspy.config import Config, ConfigError, save_setting
 from opengwaspy.errors import NotImplementedByServer, RequestError
-from tests.fakes import fake_client
+from tests.fakes import fake_client, make_jwt
 
 BASE = "http://api.test"
 
@@ -109,24 +109,29 @@ def test_select_api(capsys: pytest.CaptureFixture[str]) -> None:
     assert "Please select one" in capsys.readouterr().out
 
 
+@respx.mock
 def test_get_jwt_saves_private_config(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    token = make_jwt()
     opened: list[str] = []
     monkeypatch.setattr("webbrowser.open", opened.append)
-    monkeypatch.setattr("builtins.input", lambda prompt: " ey.abc.def ")
+    monkeypatch.setattr("opengwaspy.signin._read_token", lambda: f" {token} ")
+    respx.get("https://api.opengwas.io/ogdb/api/user").respond(json={"user": "u"})
     save_setting("token", "old-dev-key")
     compat.get_jwt()
     path = tmp_path / "config.toml"
     assert opened == ["https://api.opengwas.io/profile/"]
-    assert path.read_text() == 'jwt = "ey.abc.def"\n'
+    assert path.read_text() == f'jwt = "{token}"\n'
     if os.name == "posix":
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert Config.load().auth.headers() == {"Authorization": "Bearer ey.abc.def"}
-    assert "saved to" in capsys.readouterr().out
-    monkeypatch.setattr("builtins.input", lambda prompt: "")
+    assert Config.load().auth.headers() == {"Authorization": f"Bearer {token}"}
+    out = capsys.readouterr().out
+    assert "Saved your OpenGWAS token" in out
+    assert token not in out
+    monkeypatch.setattr("opengwaspy.signin._read_token", lambda: "")
     compat.get_jwt()
-    assert "nothing saved" in capsys.readouterr().out
+    assert "Nothing saved: no token given" in capsys.readouterr().out
 
 
 def test_save_setting_escapes_and_validates(tmp_path: Path) -> None:
